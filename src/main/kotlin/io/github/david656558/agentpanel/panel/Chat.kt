@@ -10,6 +10,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import io.github.david656558.agentpanel.cli.ClaudeNotFoundException
 import io.github.david656558.agentpanel.cli.ClaudeSession
+import io.github.david656558.agentpanel.cli.Picture
 import io.github.david656558.agentpanel.cli.SessionInfo
 import io.github.david656558.agentpanel.cli.json
 import io.github.david656558.agentpanel.cli.string
@@ -184,16 +185,16 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
         return DEFAULT_MODEL
     }
 
-    fun send(prompt: String) {
-        if (prompt.isBlank()) return
+    fun send(prompt: String, pictures: List<Picture>) {
+        if (prompt.isBlank() && pictures.isEmpty()) return
         taskInTab = null
-        sendPrompt(prompt)
+        sendPrompt(prompt, pictures)
     }
 
-    private fun sendPrompt(prompt: String) {
+    private fun sendPrompt(prompt: String, pictures: List<Picture> = emptyList()) {
         val active = session ?: return showError(text("claudeNotRunning"), ended = true)
         blank = false
-        active.sendPrompt(prompt)
+        active.sendPrompt(prompt, pictures)
     }
 
     /** Whether this tab only holds the result of an earlier run of the task with [id]. */
@@ -282,6 +283,16 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
             else -> active.denyTool(requestId, message.string("reason")?.ifBlank { null } ?: "The user declined this action.")
         }
     }
+
+    /** Puts pictures from the clipboard into the draft of this chat. */
+    fun addPictures(pictures: List<Picture>) = post("pictures", JsonArray().apply {
+        for (picture in pictures) add(json {
+            addProperty("type", picture.type)
+            addProperty("data", picture.data)
+        })
+    })
+
+    fun showPictureProblem(message: String) = post("pictureProblem", json { addProperty("text", message) })
 
     /** With [ended] Claude also stopped working on its answer. */
     fun showError(message: String, ended: Boolean = false) = post("error", json {

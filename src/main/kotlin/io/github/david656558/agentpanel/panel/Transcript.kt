@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
+import io.github.david656558.agentpanel.cli.Picture
 import io.github.david656558.agentpanel.cli.json
 import io.github.david656558.agentpanel.cli.string
 import io.github.david656558.agentpanel.i18n.text
@@ -14,6 +15,9 @@ import kotlin.io.path.bufferedReader
 object Transcript {
     private const val MAX_MESSAGES = 200
     private const val MAX_TEXT_CHARS = 4_000
+
+    /** All pictures of a chat together, in Base64. Older ones are only mentioned. */
+    private const val MAX_PICTURE_CHARS = 12_000_000
 
     private class Row(val parent: String?, val message: JsonObject?)
 
@@ -42,7 +46,25 @@ object Transcript {
             row.message?.let(messages::addFirst)
             id = row.parent
         }
+        limitPictures(messages)
         return JsonArray().apply { messages.forEach(::add) }
+    }
+
+    private fun limitPictures(messages: List<JsonObject>) {
+        var room = MAX_PICTURE_CHARS
+        for (message in messages.asReversed()) {
+            val content = message.getAsJsonObject("message").get("content") as? JsonArray ?: continue
+            content.forEachIndexed { index, block ->
+                if ((block as? JsonObject)?.string("type") != "image") return@forEachIndexed
+                val size = Picture.fromBlock(block)?.data?.length ?: Int.MAX_VALUE
+                if (size <= room) room -= size else content.set(index, mention())
+            }
+        }
+    }
+
+    private fun mention() = json {
+        addProperty("type", "text")
+        addProperty("text", text("attachment"))
     }
 
     private fun visibleMessage(row: JsonObject): JsonObject? {
@@ -69,10 +91,7 @@ object Transcript {
             }
             addProperty("content", text.take(MAX_TEXT_CHARS))
         }
-        "image", "document" -> json {
-            addProperty("type", "text")
-            addProperty("text", text("attachment"))
-        }
+        "document" -> mention()
         else -> block
     }
 

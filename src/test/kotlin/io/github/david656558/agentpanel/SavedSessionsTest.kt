@@ -1,8 +1,10 @@
 package io.github.david656558.agentpanel
 
 import com.google.gson.JsonObject
+import io.github.david656558.agentpanel.cli.Picture
 import io.github.david656558.agentpanel.cli.SessionStore
 import io.github.david656558.agentpanel.cli.string
+import io.github.david656558.agentpanel.i18n.text
 import io.github.david656558.agentpanel.panel.Transcript
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -54,6 +56,29 @@ class SavedSessionsTest {
         session("a", user("1", null, "hi"), """{"type":"custom-title","customTitle":"Mine"}""", """{"type":"ai-title","aiTitle":"Auto"}""")
         session("b", user("1", null, "hi"), """{"type":"last-prompt","lastPrompt":"\nsecond line\nthird"}""")
         assertEquals(mapOf("a" to "Mine", "b" to "second line"), SessionStore(projects).list().associate { it.id to it.title })
+    }
+
+    private fun picture(id: String, parent: String?, data: String, text: String? = null) =
+        """{"type":"user","uuid":"$id","parentUuid":${parent?.let { "\"$it\"" }},"cwd":"/home/me/app","message":{"content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"$data"}}${text?.let { ",{\"type\":\"text\",\"text\":\"$it\"}" }.orEmpty()}]}}"""
+
+    @Test
+    fun `a chat with nothing but a picture is listed`() {
+        // The row with the picture is longer than what is read from each end of the file.
+        val note = """{"type":"user","uuid":"2","parentUuid":"1","isMeta":true,"cwd":"/home/me/app","message":{"content":[{"type":"text","text":"[Image: source: /tmp/1.png]"}]}}"""
+        session("a", picture("1", null, "x".repeat(200_000)), note)
+        session("b", picture("1", null, "abc"))
+        session("c", """{"type":"user","uuid":"1","cwd":"/home/me/app","message":{"content":"hi"}}""")
+        assertEquals(mapOf("a" to text("picture"), "b" to text("picture")), SessionStore(projects).list().associate { it.id to it.title })
+    }
+
+    @Test
+    fun `history has its pictures and only mentions the oldest when there are too many`() {
+        val file = session("a", picture("1", null, "x".repeat(7_000_000), "old"), picture("2", "1", "y".repeat(7_000_000), "new"), user("3", "2", "bye"))
+        val contents = Transcript.load(file).map { it.asJsonObject.getAsJsonObject("message").get("content") }
+        assertEquals(listOf("text", "text"), contents[0].asJsonArray.map { it.asJsonObject.string("type") })
+        assertEquals(text("attachment"), contents[0].asJsonArray[0].asJsonObject.string("text"))
+        assertEquals(7_000_000, Picture.fromBlock(contents[1].asJsonArray[0].asJsonObject)?.data?.length)
+        assertEquals("bye", contents[2].asString)
     }
 
     @Test

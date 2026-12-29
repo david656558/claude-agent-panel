@@ -5,6 +5,7 @@ import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.github.david656558.agentpanel.i18n.text
+import io.github.david656558.agentpanel.load.LoadPart
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Font
@@ -14,11 +15,15 @@ import java.time.Instant
 import javax.swing.JComponent
 import javax.swing.border.Border
 
-/** Shown while the mouse is over the status bar widget: every limit as a large ring or a line, and when it is reset. */
+/**
+ * Shown while the mouse is over the status bar widget: every limit as a large ring or a line, and when it is reset. The
+ * load of the computer stands below and changes while the card is open.
+ */
 class UsageCard(
     private val usage: UsageService.Usage?,
     private val failed: Boolean,
     private val lines: Boolean,
+    load: List<LoadPart> = emptyList(),
     private val now: Instant = Instant.now(),
 ) : JComponent() {
     private val limits = usage?.limits.orEmpty()
@@ -32,6 +37,12 @@ class UsageCard(
         val name = if (limit.model != null) text("limitNameModel", limit.model) else text(if (limit.weekly) "limitNameWeek" else "limitNameSession")
         if (limit.percent >= 100) text("usedUp", name) else limit.runsOutAt(now)?.let { text("runsOut", name, moment(it, now)) }
     }
+
+    var load: List<LoadPart> = load
+        set(value) {
+            field = value
+            repaint()
+        }
 
     private val normal: Font get() = JBFont.label()
     private val bold: Font get() = JBFont.label().asBold()
@@ -53,6 +64,16 @@ class UsageCard(
         get() = if (lines) height(largeNumber) + LINE_GAP + LINE + LINE_GAP + height(small)
         else RING + JBUI.scale(8) + height(bold) + height(small) * 3
 
+    private val loadHeight: Int
+        get() = if (lines) height(bold) + LINE_GAP + LINE + LINE_GAP + height(small) else maxOf(SMALL_RING, height(bold) + height(small))
+
+    /** As wide as with the largest numbers, so nothing moves while they change. Lines are all equally long. */
+    private fun loadWidths(): List<Int> {
+        val meter = if (lines) 0 else SMALL_RING + JBUI.scale(8)
+        val widths = load.map { meter + maxOf(width("${it.name} 100%", bold), width(it.detail.replace(DIGIT, "8"), small)) }
+        return if (lines) widths.map { widths.max() } else widths
+    }
+
     override fun getPreferredSize(): Dimension {
         val header = width(title, bold) + JBUI.scale(24) + width(status, small)
         val content = if (lines) JBUI.scale(280) else columnWidth * limits.size
@@ -62,9 +83,10 @@ class UsageCard(
             lines -> (GAP + limitHeight) * limits.size
             else -> GAP + limitHeight
         }
-        val bottom = if (notices.isEmpty()) 0 else GAP * 2 + notices.size * noticeHeight
+        val bottom = (if (notices.isEmpty()) 0 else GAP * 2 + notices.size * noticeHeight) + if (load.isEmpty()) 0 else GAP * 2 + loadHeight
+        val computer = if (load.isEmpty()) 0 else loadWidths().sum() + LOAD_GAP * (load.size - 1)
         return Dimension(
-            insets.left + maxOf(header, content, notice) + insets.right,
+            insets.left + maxOf(header, content, maxOf(notice, computer)) + insets.right,
             insets.top + height(bold) + rows + bottom + insets.bottom,
         )
     }
@@ -96,8 +118,7 @@ class UsageCard(
         }
         if (notices.isNotEmpty()) {
             y += GAP
-            g2.color = JBUI.CurrentTheme.CustomFrameDecorations.separatorForeground()
-            g2.fillRect(left, y, right - left, JBUI.scale(1))
+            separator(g2, left, right, y)
             y += GAP
             for (notice in notices) {
                 WARNING_ICON.paintIcon(this, g2, left, y + (noticeHeight - WARNING_ICON.iconHeight) / 2)
@@ -105,10 +126,47 @@ class UsageCard(
                 y += noticeHeight
             }
         }
+        if (load.isNotEmpty()) {
+            y += GAP
+            separator(g2, left, right, y)
+            y += GAP
+            val widths = loadWidths()
+            val room = right - left - widths.sum()
+            var x = left
+            load.forEachIndexed { index, part ->
+                // Lines share the room that is left, and between rings it becomes the gap.
+                val width = if (lines) (right - left - LOAD_GAP * (load.size - 1)) / load.size else widths[index]
+                paintLoad(g2, part, x, width, y)
+                x += width + if (lines) LOAD_GAP else room / maxOf(1, load.size - 1)
+            }
+        }
+    }
+
+    private fun separator(g: Graphics2D, left: Int, right: Int, y: Int) {
+        g.color = JBUI.CurrentTheme.CustomFrameDecorations.separatorForeground()
+        g.fillRect(left, y, right - left, JBUI.scale(1))
+    }
+
+    private fun paintLoad(g: Graphics2D, part: LoadPart, left: Int, width: Int, top: Int) {
+        val percent = "${part.percent}%"
+        val color = UsagePainting.color(part)
+        if (lines) {
+            UsagePainting.text(this, g, part.name, small, UsagePainting.muted, left, top + height(bold) - height(small))
+            UsagePainting.text(this, g, percent, bold, UsagePainting.text, left + width - width(percent, bold), top)
+            val y = top + height(bold) + LINE_GAP
+            UsagePainting.line(g, part.percent, color, left.toDouble(), y.toDouble(), width.toDouble(), LINE.toDouble())
+            UsagePainting.text(this, g, part.detail, small, UsagePainting.muted, left, y + LINE + LINE_GAP)
+            return
+        }
+        UsagePainting.ring(g, part.percent, color, left.toDouble(), top + (loadHeight - SMALL_RING) / 2.0, SMALL_RING.toDouble(), JBUI.scale(4).toDouble())
+        val x = left + SMALL_RING + JBUI.scale(8)
+        val name = UsagePainting.text(this, g, part.name, bold, UsagePainting.text, x, top)
+        UsagePainting.text(this, g, percent, bold, UsagePainting.text, x + name + JBUI.scale(5), top)
+        UsagePainting.text(this, g, part.detail, small, UsagePainting.muted, x, top + height(bold))
     }
 
     private fun paintRing(g: Graphics2D, limit: UsageLimit, center: Int, top: Int) {
-        UsagePainting.ring(g, limit, center - RING / 2.0, top.toDouble(), RING.toDouble(), JBUI.scale(6).toDouble())
+        UsagePainting.ring(g, limit.percent, UsagePainting.color(limit), center - RING / 2.0, top.toDouble(), RING.toDouble(), JBUI.scale(6).toDouble())
         textCentered(g, "${limit.percent}%", largeNumber, UsagePainting.text, center, top + (RING - height(largeNumber)) / 2)
         var y = top + RING + JBUI.scale(8)
         textCentered(g, limit.name, bold, UsagePainting.text, center, y)
@@ -126,7 +184,7 @@ class UsageCard(
         UsagePainting.text(this, g, limit.scope, small, UsagePainting.muted, left + name + JBUI.scale(6), baseline - height(small) - JBUI.scale(1))
         val percent = "${limit.percent}%"
         UsagePainting.text(this, g, percent, largeNumber, UsagePainting.text, right - width(percent, largeNumber), top)
-        UsagePainting.line(g, limit, left.toDouble(), (baseline + LINE_GAP).toDouble(), (right - left).toDouble(), LINE.toDouble())
+        UsagePainting.line(g, limit.percent, UsagePainting.color(limit), left.toDouble(), (baseline + LINE_GAP).toDouble(), (right - left).toDouble(), LINE.toDouble())
         if (limit.resetsAt == null) return
         val y = baseline + LINE_GAP + LINE + LINE_GAP
         UsagePainting.text(this, g, text("resets", resetText(limit)), small, UsagePainting.muted, left, y)
@@ -148,7 +206,10 @@ class UsageCard(
 
         private val WARNING_ICON = AllIcons.General.Warning
         private val RING: Int get() = JBUI.scale(64)
+        private val SMALL_RING: Int get() = JBUI.scale(28)
         private val GAP: Int get() = JBUI.scale(12)
+        private val LOAD_GAP: Int get() = JBUI.scale(16)
+        private val DIGIT = Regex("\\d")
         private val LINE: Int get() = JBUI.scale(6)
         private val LINE_GAP: Int get() = JBUI.scale(4)
     }

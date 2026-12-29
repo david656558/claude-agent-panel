@@ -79,11 +79,19 @@ class ClaudeSession(
     fun remoteControl(enabled: Boolean): CompletableFuture<JsonObject> =
         request("remote_control") { addProperty("enabled", enabled) }
 
-    fun sendPrompt(text: String) = send(json {
+    /** Claude looks for a skill in the last part of a prompt, so the text follows the [pictures]. */
+    fun sendPrompt(text: String, pictures: List<Picture> = emptyList()) = send(json {
         addProperty("type", "user")
         add("message", json {
             addProperty("role", "user")
-            addProperty("content", text)
+            if (pictures.isEmpty()) addProperty("content", text)
+            else add("content", JsonArray().apply {
+                pictures.forEach { add(it.toBlock()) }
+                if (text.isNotBlank()) add(json {
+                    addProperty("type", "text")
+                    addProperty("text", text)
+                })
+            })
         })
     })
 

@@ -66,6 +66,11 @@ class ClaudeConfigurable : BoundConfigurable("Claude Agent Panel") {
                     .comment(localized("showNote"), COMMENT_WIDTH)
             }
         }
+        group(localized("computer")) {
+            row { checkBox(localized("showCpu")).bindSelected(values::showCpu) }
+            row { checkBox(localized("showGpu")).bindSelected(values::showGpu).comment(localized("gpuNote"), COMMENT_WIDTH) }
+            row { checkBox(localized("showMemory")).bindSelected(values::showMemory) }
+        }
         group(localized("where")) {
             lateinit var statusBar: Cell<JBCheckBox>
             row { statusBar = checkBox(localized("inStatusBar")).bindSelected(values::inStatusBar) }

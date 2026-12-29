@@ -10,6 +10,7 @@ import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.github.david656558.agentpanel.i18n.text
+import io.github.david656558.agentpanel.load.LoadService
 import io.github.david656558.agentpanel.settings.ClaudeSettings
 import java.awt.BorderLayout
 import java.awt.Dimension
@@ -24,7 +25,8 @@ class UsagePopup(private val strip: UsageStrip) {
     // Made anew for each opening: a component that is not on screen misses a change of the theme.
     private var content = JPanel()
     private var button = JButton()
-    private var card: UsageCard? = null
+    var card: UsageCard? = null
+        private set
     private var closedAt = 0L
 
     val isOpen: Boolean get() = popup != null
@@ -56,6 +58,7 @@ class UsagePopup(private val strip: UsageStrip) {
             .addListener(object : JBPopupListener {
                 override fun onClosed(event: LightweightWindowEvent) {
                     popup = null
+                    card = null
                     closedAt = System.nanoTime()
                 }
             })
@@ -75,7 +78,7 @@ class UsagePopup(private val strip: UsageStrip) {
         button.icon = if (service.refreshing) WAITING else AllIcons.Actions.Refresh
         button.text = text(if (service.refreshing) "refreshing" else "refresh")
         card?.let(content::remove)
-        card = UsageCard(service.latest, service.failed, ClaudeSettings.getInstance().state.lines).also { content.add(it, BorderLayout.CENTER) }
+        card = UsageCard(service.latest, service.failed, ClaudeSettings.getInstance().state.lines, LoadService.getInstance().parts).also { content.add(it, BorderLayout.CENTER) }
         content.revalidate()
         content.repaint()
         val size = content.preferredSize

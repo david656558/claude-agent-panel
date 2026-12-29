@@ -26,6 +26,7 @@ function drawSettings() {
     group(t('usage'), [choice('refreshMinutes', 'refreshEvery', REFRESH_MINUTES.map(value => ({ value, label: value < 60 ? t('minutes', value) : t('oneHour') })), t('refreshNote')), percent('warningPercent', 'yellowFrom'), percent('criticalPercent', 'redFrom')]),
     group(t('whichLimits'), [flag('showSession', 'showSession'), flag('showWeek', 'showWeek'), flag('showModels', 'showModels')]),
     el('p', { className: 'footnote', textContent: t('showNote') }),
+    group(t('computer'), [flag('showCpu', 'showCpu'), flag('showGpu', 'showGpu', t('gpuNote')), flag('showMemory', 'showMemory')]),
     group(t('where'), [flag('inPanel', 'underChat'), flag('inStatusBar', 'inStatusBar'), ...(values.inStatusBar ? [flag('statusBarIcon', 'pluginIcon'), flag('statusBarCaptions', 'captions'), look] : [])]),
     group(t('terminal'), [el('div', { className: 'setting column' }, el('div', { className: 'about' }, el('span', { textContent: t('terminalCommand') }), el('small', { textContent: t('terminalNote') })), command)]),
     el('footer', {}, el('div', { textContent: `Claude Agent Panel ${values.version || ''}` }), el('div', { textContent: t('author', values.author) }), el('div', { textContent: values.mail })));

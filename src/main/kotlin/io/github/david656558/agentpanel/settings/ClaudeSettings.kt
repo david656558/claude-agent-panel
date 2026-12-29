@@ -38,6 +38,11 @@ class ClaudeSettings : SimplePersistentStateComponent<ClaudeSettings.Values>(Val
         var showWeek by property(true)
         var showModels by property(true)
 
+        /** The load of the computer. */
+        var showCpu by property(true)
+        var showGpu by property(true)
+        var showMemory by property(true)
+
         var inStatusBar by property(true)
         var statusBarIcon by property(true)
         var statusBarCaptions by property(true)

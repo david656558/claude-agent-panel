@@ -203,6 +203,6 @@ $('#place').addEventListener('click', event => {
   openMenu(event.currentTarget, now?.path, [...items, { value: '', label: t('newTreeMenu'), note: t(blank ? 'newTreeMenuNote' : 'newTreeMoves') }], '', [], path => {
     if (path === now?.path) return input.focus();
     if (path) { post({ type: 'moveChat', chat: tab.id, path, mode: tab.mode }); return input.focus(); }
-    newTree(blank ? null : tab, blank ? input.value : '');
+    newTree(blank ? null : tab, blank && !tab.pictures.length ? input.value : '');
   });
 });

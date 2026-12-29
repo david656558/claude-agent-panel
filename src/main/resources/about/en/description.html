@@ -1,21 +1,23 @@
-<p>Claude Code in a side panel of your IDE: several chats at once, git worktrees, saved sessions, skills, a schedule, remote control, your limits in the status bar and a button in the terminal.</p>
+<p>Claude Code in a side panel of your IDE: several chats at once, git worktrees, saved sessions, skills, a schedule, remote control, your limits and the load of the computer in the status bar and a button in the terminal.</p>
 <p><b>What you need:</b> Claude Code installed on your computer and signed in. The plugin starts its <code>claude</code> command and has no sign-in of its own.</p>
 
 <h3>Chat</h3>
 <p>Click the Claude Agent Panel icon on the right side bar. The button in the top right corner starts another chat. Each chat works on its own, so you can ask in one while Claude is busy in another.</p>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="604" style="background-image:url(chat.png);background-repeat:no-repeat"> </td></tr></table>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="640" style="background-image:url(chat.png);background-repeat:no-repeat"> </td></tr></table>
 <ol>
   <li>The open chats. A ring means Claude is working. A dot means it has finished or needs your answer.</li>
   <li>Before Claude changes a file or runs a command, it asks you. “Open diff” shows the whole edit before you allow it.</li>
   <li>Your question. Enter sends it, Shift+Enter starts a new line, <code>/</code> opens the skills, <code>@</code> adds a project file.</li>
   <li>Model, permission mode (ask, accept edits, plan or auto), the folder where Claude works, and remote control.</li>
-  <li>How much of your limits is used and when they reset.</li>
+  <li>How much of your limits is used and when they reset. Below them is the load of the computer.</li>
 </ol>
+<p>To show Claude a picture, copy it and paste it into the question with Ctrl+V (Cmd+V on a Mac). It can be a screenshot, a picture from the browser or a copied file, up to 10 in one message. A click on a picture shows it large.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="376" style="background-image:url(paste.png);background-repeat:no-repeat"> </td></tr></table>
 <p>To ask about a piece of code, select it, right-click and choose “Add to Claude Chat”. The square button or Esc stops the answer.</p>
 
 <h3>Remote control</h3>
 <p>Continue the open chat on your phone or in a browser. Click the phone icon under your question and turn the switch on. The chat then appears in the Code section of the Claude app and on claude.ai/code. It works while the chat is open in the IDE.</p>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="376" style="background-image:url(remote.png);background-repeat:no-repeat"> </td></tr></table>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="412" style="background-image:url(remote.png);background-repeat:no-repeat"> </td></tr></table>
 
 <h3>Sessions</h3>
 <p>All saved chats, including those started in the terminal. A click continues a chat in the panel.</p>
@@ -42,7 +44,7 @@
   <li>Open the copy in a new window of the IDE, in the terminal or in the file manager. Further down you can delete it: changed files go to the system trash, and a branch with new commits stays.</li>
 </ol>
 <p>The branch button under your question shows where the chat works. It moves the chat to another copy together with its history. A task from the schedule can also run in a worktree.</p>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="408" style="background-image:url(move.png);background-repeat:no-repeat"> </td></tr></table>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="444" style="background-image:url(move.png);background-repeat:no-repeat"> </td></tr></table>
 
 <h3>Skills</h3>
 <p>All skills and commands of your Claude. A click puts one into your question.</p>
@@ -63,27 +65,29 @@
 <p>Tasks run while their project is open in the IDE. If it was closed, the task runs when you open the project, unless you turn that off.</p>
 <table cellpadding="0" cellspacing="0" width="466"><tr><td height="598" style="background-image:url(task.png);background-repeat:no-repeat"> </td></tr></table>
 
-<h3>Limits in the status bar</h3>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="354" style="background-image:url(usage.png);background-repeat:no-repeat"> </td></tr></table>
+<h3>Limits and load in the status bar</h3>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="407" style="background-image:url(usage.png);background-repeat:no-repeat"> </td></tr></table>
 <ol>
   <li>Your limits are always visible: the session, the week and single models such as Fable, if your plan has such a limit. Hover to see the details. A click opens a window that stays open.</li>
   <li>“Refresh” gets new numbers at once. They also refresh by themselves every 5 minutes, which you can change in the settings.</li>
   <li>A warning when a limit would run out before its reset at this pace.</li>
+  <li>How busy the processor, the graphics card and the memory are. The numbers change every two seconds. Not every graphics card tells its load, and without it no GPU is shown.</li>
 </ol>
-<p>Blue means there is enough left, yellow starts at 75% and red at 90%.</p>
+<p>A blue limit has enough left, yellow starts at 75% and red at 90%. The load of the computer is grey, yellow from 85% and red from 95%.</p>
 
 <h3>Usage tab</h3>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="666" style="background-image:url(usage-tab.png);background-repeat:no-repeat"> </td></tr></table>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="784" style="background-image:url(usage-tab.png);background-repeat:no-repeat"> </td></tr></table>
 <ol>
   <li>Get new numbers.</li>
   <li>All limits and when they reset.</li>
   <li>When a limit runs out at this pace.</li>
+  <li>The load of the computer.</li>
   <li>What used the limits in the last day or week: models, skills and tools. Below are tips on how to use less.</li>
 </ol>
 
 <h3>Settings</h3>
-<p>The last tab of the panel, or <b>Settings | Tools | Claude Agent Panel</b>. The language is that of the IDE, and you can also pick English or Russian. Further down you choose where the limits are shown, rings or lines, and the command of the terminal button.</p>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="682" style="background-image:url(settings.png);background-repeat:no-repeat"> </td></tr></table>
+<p>The last tab of the panel, or <b>Settings | Tools | Claude Agent Panel</b>. The language is that of the IDE, and you can also pick English or Russian. Further down you choose which limits and which parts of the load are shown and where, rings or lines, and the command of the terminal button.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="854" style="background-image:url(settings.png);background-repeat:no-repeat"> </td></tr></table>
 
 <h3>Button in the terminal</h3>
 <p>The Claude button in the top right corner of the terminal opens a new tab and starts <code>claude</code> there.</p>

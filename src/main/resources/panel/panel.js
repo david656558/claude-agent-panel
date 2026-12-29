@@ -72,6 +72,11 @@ const handlers = {
   tool: onTool,
   toolCancelled({ id }) { document.getElementById(`ask-${id}`)?.remove(); },
   remote(remote) { chat.remote = remote; drawRemote(); },
+  pictures(pictures) {
+    addPictures(pictures.map(({ type, data }) => new Blob([Uint8Array.from(atob(data), char => char.charCodeAt(0))], { type })), chat);
+  },
+  pictureProblem({ text }) { chat.pictureProblem = text; drawPictures(chat); },
+  load: showLoad,
   sessions(list) { state.sessions = list; drawSessionLists(); drawChat(); },
   worktrees(found) { state.trees = found; drawChat(); drawWelcomes(); drawTreesInView(); if (!$('#schedule').hidden && !state.editing) drawSchedule(); },
   worktreeProblem({ path, text }) {

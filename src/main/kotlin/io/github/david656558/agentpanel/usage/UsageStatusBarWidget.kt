@@ -16,12 +16,17 @@ import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.github.david656558.agentpanel.i18n.text
+import io.github.david656558.agentpanel.load.LoadListener
+import io.github.david656558.agentpanel.load.LoadPart
+import io.github.david656558.agentpanel.load.LoadService
 import io.github.david656558.agentpanel.settings.ClaudeSettings
 import io.github.david656558.agentpanel.settings.ClaudeSettingsListener
+import java.awt.Color
 import java.awt.Cursor
 import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
+import java.awt.Graphics2D
 import java.awt.Point
 import java.awt.event.MouseEvent
 import javax.accessibility.AccessibleContext
@@ -37,10 +42,11 @@ class UsageStatusBarWidgetFactory : StatusBarWidgetFactory {
     override fun createWidget(project: Project): StatusBarWidget = UsageStatusBarWidget()
 }
 
-/** The limits in the IDE's bottom line. A click opens [UsagePopup] above it. */
+/** The limits and the load of the computer in the IDE's bottom line. A click opens [UsagePopup] above it. */
 class UsageStatusBarWidget : CustomStatusBarWidget {
     private val strip = UsageStrip()
     private val popup = UsagePopup(strip)
+    private val tooltip = UsageTooltip(strip, popup)
 
     // Only the time left changes between two answers from claude.
     private val timer = Timer(15_000) { showLatest() }
@@ -53,6 +59,7 @@ class UsageStatusBarWidget : CustomStatusBarWidget {
         ApplicationManager.getApplication().messageBus.connect(this).apply {
             subscribe(UsageListener.TOPIC, UsageListener { redraw() })
             subscribe(ClaudeSettingsListener.TOPIC, ClaudeSettingsListener { redraw() })
+            subscribe(LoadListener.TOPIC, LoadListener { UIUtil.invokeLaterIfNeeded(::showLoad) })
         }
         object : ClickListener() {
             override fun onClick(event: MouseEvent, clickCount: Int): Boolean {
@@ -61,15 +68,24 @@ class UsageStatusBarWidget : CustomStatusBarWidget {
                 return true
             }
         }.installOn(strip)
-        IdeTooltipManager.getInstance().setCustomTooltip(strip, UsageTooltip(strip, popup))
+        IdeTooltipManager.getInstance().setCustomTooltip(strip, tooltip)
         showLatest()
         UsageService.getInstance().watch(this)
+        LoadService.getInstance().watch(this) { strip.isShowing }
         timer.start()
     }
 
     private fun showLatest() {
         strip.showLatest()
         popup.showLatest()
+    }
+
+    /** Only the numbers change, many times a minute. */
+    private fun showLoad() {
+        val parts = LoadService.getInstance().parts
+        strip.load = parts
+        tooltip.card?.load = parts
+        popup.card?.load = parts
     }
 
     override fun dispose() {
@@ -80,6 +96,9 @@ class UsageStatusBarWidget : CustomStatusBarWidget {
 
 /** Builds a fresh card every time the mouse stops over the widget. */
 class UsageTooltip(private val strip: UsageStrip, private val popup: UsagePopup) : IdeTooltip(strip, Point(), null) {
+    var card: UsageCard? = null
+        private set
+
     init {
         preferredPosition = Balloon.Position.above
         borderInsets = JBUI.emptyInsets()
@@ -91,7 +110,7 @@ class UsageTooltip(private val strip: UsageStrip, private val popup: UsagePopup)
     override fun beforeShow(): Boolean {
         if (popup.isOpen) return false
         val service = UsageService.getInstance()
-        tipComponent = UsageCard(service.latest, service.failed, ClaudeSettings.getInstance().state.lines)
+        tipComponent = UsageCard(service.latest, service.failed, ClaudeSettings.getInstance().state.lines, LoadService.getInstance().parts).also { card = it }
         point = Point(strip.width / 2, 0)
         return true
     }
@@ -99,11 +118,21 @@ class UsageTooltip(private val strip: UsageStrip, private val popup: UsagePopup)
     override fun canBeDismissedOnTimeout() = false
 }
 
-/** For each limit: a ring or a short line filled by the used part, the percent and a short caption. */
+/** For each limit: a ring or a short line filled by the used part, the percent and a short caption. The computer follows. */
 class UsageStrip : JComponent() {
-    private class Item(val limit: UsageLimit, val percent: String, val caption: String)
+    private class Item(val percent: Int, val color: Color, val caption: String) {
+        val number = "$percent%"
+    }
 
     private var items = emptyList<Item>()
+
+    var load: List<LoadPart> = emptyList()
+        set(value) {
+            val before = preferredSize
+            field = value
+            if (preferredSize != before) revalidate()
+            repaint()
+        }
     private var note = ""
     private var lines = false
     private var withIcon = true
@@ -122,7 +151,7 @@ class UsageStrip : JComponent() {
             if (it.model != null) settings.showModels else if (it.weekly) settings.showWeek else settings.showSession
         }.map { limit ->
             val caption = limit.model ?: if (limit.weekly) text("weekSmall") else limit.resetsAt?.let { timeLeft(it) } ?: text("sessionSmall")
-            Item(limit, "${limit.percent}%", if (settings.statusBarCaptions) caption else "")
+            Item(limit.percent, UsagePainting.color(limit), if (settings.statusBarCaptions) caption else "")
         }
         note = when {
             limits == null -> if (service.failed) text("usageUnavailable") else "…"
@@ -131,6 +160,7 @@ class UsageStrip : JComponent() {
             else -> ""
         }
         isVisible = settings.inStatusBar
+        load = LoadService.getInstance().parts
         lines = settings.lines
         withIcon = settings.statusBarIcon
         getAccessibleContext().accessibleName = "Claude Usage: " +
@@ -155,12 +185,19 @@ class UsageStrip : JComponent() {
     private val iconWidth: Int get() = if (withIcon) ICON.iconWidth + JBUI.scale(8) else 0
 
     private fun captionWidth(item: Item) = if (item.caption.isEmpty()) 0 else GAP + getFontMetrics(captionFont).stringWidth(item.caption)
+    private fun width(item: Item, number: Int = getFontMetrics(percentFont).stringWidth(item.number)) = meterWidth + GAP + number + captionWidth(item)
+
+    /** The numbers of the computer change all the time, so they keep room for two digits and do not push each other. */
+    private fun loadNumberWidth(item: Item) = getFontMetrics(percentFont).run { maxOf(stringWidth(item.number), stringWidth("88%")) }
+
+    /** Without its name such a number would say nothing. */
+    private val loadItems get() = load.map { Item(it.percent, UsagePainting.color(it), it.name) }
 
     override fun getPreferredSize(): Dimension {
-        val percent = getFontMetrics(percentFont)
         val caption = getFontMetrics(captionFont)
-        val content = if (items.isEmpty()) caption.stringWidth(note)
-        else items.sumOf { meterWidth + GAP + percent.stringWidth(it.percent) + captionWidth(it) } + ITEM_GAP * (items.size - 1)
+        val limits = if (items.isEmpty()) caption.stringWidth(note) else items.sumOf { width(it) } + ITEM_GAP * (items.size - 1)
+        val computer = loadItems.sumOf { ITEM_GAP + width(it, loadNumberWidth(it)) }
+        val content = limits + if (computer > 0) ITEM_GAP + computer else 0
         return Dimension(
             insets.left + iconWidth + content + insets.right,
             maxOf(caption.height, ICON.iconHeight) + insets.top + insets.bottom,
@@ -175,20 +212,33 @@ class UsageStrip : JComponent() {
         var x = insets.left
         if (withIcon) ICON.paintIcon(this, g2, x, (height - ICON.iconHeight) / 2)
         x += iconWidth
-        if (items.isEmpty()) UsagePainting.text(this, g2, note, captionFont, UsagePainting.muted, x, top)
+        if (items.isEmpty()) x += UsagePainting.text(this, g2, note, captionFont, UsagePainting.muted, x, top) + ITEM_GAP
         for (item in items) {
-            val size = meterWidth.toDouble()
-            if (lines) {
-                val line = JBUI.scale(5).toDouble()
-                UsagePainting.line(g2, item.limit, x.toDouble(), (height - line) / 2, size, line)
-            } else {
-                UsagePainting.ring(g2, item.limit, x.toDouble(), (height - size) / 2, size, JBUIScale.scale(2.5f).toDouble())
-            }
-            x += meterWidth + GAP
-            x += UsagePainting.text(this, g2, item.percent, percentFont, UsagePainting.text, x, top)
-            if (item.caption.isNotEmpty()) UsagePainting.text(this, g2, item.caption, captionFont, UsagePainting.muted, x + GAP, top)
-            x += captionWidth(item) + ITEM_GAP
+            paint(g2, item, x, top)
+            x += width(item) + ITEM_GAP
         }
+        if (load.isEmpty()) return@paint
+        g2.color = JBUI.CurrentTheme.CustomFrameDecorations.separatorForeground()
+        val line = JBUI.scale(12)
+        g2.fillRect(x, (height - line) / 2, JBUI.scale(1), line)
+        x += ITEM_GAP
+        for (item in loadItems) {
+            paint(g2, item, x, top)
+            x += width(item, loadNumberWidth(item)) + ITEM_GAP
+        }
+    }
+
+    private fun paint(g: Graphics2D, item: Item, left: Int, top: Int) {
+        val size = meterWidth.toDouble()
+        if (lines) {
+            val line = JBUI.scale(5).toDouble()
+            UsagePainting.line(g, item.percent, item.color, left.toDouble(), (height - line) / 2, size, line)
+        } else {
+            UsagePainting.ring(g, item.percent, item.color, left.toDouble(), (height - size) / 2, size, JBUIScale.scale(2.5f).toDouble())
+        }
+        val x = left + meterWidth + GAP
+        val number = UsagePainting.text(this, g, item.number, percentFont, UsagePainting.text, x, top)
+        if (item.caption.isNotEmpty()) UsagePainting.text(this, g, item.caption, captionFont, UsagePainting.muted, x + number + GAP, top)
     }
 
     private companion object {

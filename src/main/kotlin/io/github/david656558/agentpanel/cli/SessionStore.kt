@@ -1,8 +1,10 @@
 package io.github.david656558.agentpanel.cli
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
+import io.github.david656558.agentpanel.i18n.text
 import io.github.david656558.agentpanel.worktree.Place
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -92,6 +94,7 @@ class SessionStore(
             ?: head.last("custom-title", "customTitle")
             ?: tail.last("ai-title", "aiTitle")
             ?: tail.last("last-prompt", "lastPrompt")
+            ?: text("picture").takeIf { rows.any(::hasPicture) }
             ?: return null
         return SessionInfo(
             id = file.nameWithoutExtension,
@@ -102,6 +105,10 @@ class SessionStore(
             file = file,
         )
     }
+
+    /** A chat with nothing but pictures has no title. The row with a picture is often too long, but Claude adds a short one. */
+    private fun hasPicture(row: JsonObject) = ((row.get("message") as? JsonObject)?.get("content") as? JsonArray ?: JsonArray())
+        .any { block -> block is JsonObject && (block.string("type") == "image" || block.string("text")?.startsWith("[Image: ") == true) }
 
     /**
      * The folder where the chat started, as Claude also notes the folders it only looks into. A chat that later moved

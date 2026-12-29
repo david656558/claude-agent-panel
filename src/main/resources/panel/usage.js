@@ -12,22 +12,42 @@ function bar(percent, name) {
 }
 const value = percent => el('span', { className: 'value num' }, String(percent), el('small', { textContent: '%' }));
 
+/** The meters of the computer in the dock and in the Usage tab. They stay in place and only get new numbers. */
+const loadMeters = [el('span', { className: 'load' }), el('div', { className: 'load' })];
+function showLoad(parts) {
+  const same = parts.map(part => part.name).join() === state.load.map(part => part.name).join();
+  state.load = parts;
+  if (!same) {
+    for (const meters of loadMeters) meters.replaceChildren(...parts.map(({ name }) => el('span', { className: 'meter' }, el('span', { className: 'name', textContent: name }), value(0), bar(0, name), el('small'))));
+    drawDock(); drawUsage();
+  }
+  for (const meters of loadMeters) parts.forEach(({ name, percent, detail, level }, index) => {
+    const meter = meters.children[index], line = meter.querySelector('.bar');
+    meter.className = `meter ${level}`; meter.title = `${name}: ${percent}% · ${detail}`;
+    meter.querySelector('.value').firstChild.data = percent; meter.lastChild.textContent = detail;
+    line.style.setProperty('--percent', `${percent}%`); line.ariaValueNow = String(percent);
+  });
+}
+
 function drawDock() {
   const dock = $('#dock'), { showSession, showWeek, showModels, inPanel } = state.settings, all = limits();
   const shown = all.filter(l => l.model ? showModels : l.weekly ? showWeek : showSession);
   // The Usage tab shows the same limits in full.
-  dock.hidden = !inPanel || !$('#usage').hidden || (all.length > 0 && !shown.length);
+  const none = all.length > 0 && !shown.length, computer = state.load.length > 0;
+  dock.hidden = !inPanel || !$('#usage').hidden || (none && !computer);
+  const fill = (label, ...meters) => {
+    dock.replaceChildren(...(meters.length ? [el('span', { className: 'limits' }, ...meters)] : []), ...(computer ? [loadMeters[0]] : []));
+    dock.ariaLabel = [label, ...state.load.map(part => `${part.name}: ${part.percent}%`)].join('. ');
+  };
+  if (none) return fill(t('usage'));
   if (!shown.length) {
     const text = state.limits ? t('noLimits') : state.limitsFailed ? t('usageRetry') : '';
-    dock.replaceChildren(...(text ? [el('span', { className: 'note', textContent: text })] : [0, 1, 2].map(() => el('span', { className: 'loading' }))));
-    dock.ariaLabel = text || t('usageLoading');
-    return;
+    return fill(text || t('usageLoading'), ...(text ? [el('span', { className: 'note', textContent: text })] : [0, 1, 2].map(() => el('span', { className: 'loading' }))));
   }
-  dock.replaceChildren(...shown.map(l => el('span', { className: `meter ${l.level}` },
+  fill(`${t('usage')}. ` + shown.map(l => `${l.name}: ${l.percent}%${l.resets ? `, ${t('resets', t('in', left(l.resets)))}` : ''}`).join('. '), ...shown.map(l => el('span', { className: `meter ${l.level}` },
     el('span', { className: 'name' }, l.name, l.level ? icon('warning') : null), value(l.percent), bar(l.percent, l.name),
     l.resets ? el('span', { className: 'left num', title: t('resets', moment(l.resets)) }, icon('refresh'), left(l.resets)) : null)));
   requestAnimationFrame(() => dock.classList.add('still')); // The bars fill up only the first time.
-  dock.ariaLabel = `${t('usage')}. ` + shown.map(l => `${l.name}: ${l.percent}%${l.resets ? `, ${t('resets', t('in', left(l.resets)))}` : ''}`).join('. ');
 }
 function limitCard(l) {
   const notice = l.percent >= 100 ? t('limitUsedUp') : l.runsOut ? t('limitRunsOut', moment(l.runsOut)) : l.level ? t('limitAlmostUsed') : '';
@@ -59,6 +79,7 @@ function drawUsage() {
   redraw(list,
     el('div', { className: 'plan' }, el('h2', {}, plan ? `Claude ${plan[0].toUpperCase()}${plan.slice(1)}` : t('usage'), el('small', { textContent: t(state.limitsFailed ? 'notUpdated' : 'updatedAt', clock(state.limitsAt)) })), refresh),
     shown.length ? group('', shown.map(limitCard)) : empty(t('noLimits')),
+    state.load.length ? group(t('computer'), [loadMeters[1]]) : null,
     group(t('usedFor'), [el('div', { className: 'facts' }, fact(used.request_count, 'requests'), fact(used.session_count, 'sessionsCount'), fact(cost == null ? null : `$${cost.toFixed(2)}`, 'thisChat')), ...(used.models || []).map(model)],
       segmented([['day', t('day'), 'period-day'], ['week', t('week'), 'period-week']], state.period, period => { state.period = period; drawUsage(); })),
     ...(tips.length ? [group(t('howToSave'), tips)] : []), ...(parts.length ? [group(t('skillsAndTools'), parts.map(item => share(item.name, item.pct, t(item.kind))))] : []),

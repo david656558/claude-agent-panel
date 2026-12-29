@@ -6,13 +6,13 @@
 
 <img src="src/main/resources/about/en/chat.png" width="460" alt="Three chats in tabs. Claude asks to allow a change and shows it.">
 
-- **Chats**: several at once, each in its own tab. Claude asks before it changes a file or runs a command, and you can open the whole edit as a diff first.
+- **Chats**: several at once, each in its own tab. Claude asks before it changes a file or runs a command, and you can open the whole edit as a diff first. Paste a screenshot with Ctrl+V to show Claude what you see.
 - **Sessions**: every saved chat, including those from the terminal. Search, filter by folder, continue or delete.
 - **Worktrees**: Claude works on a task in a copy of the project with a branch of its own. See the changes, merge them, or move a chat there with its history.
 - **Skills**: those of the open project come first, then your starred ones.
 - **Schedule**: Claude does a task at a set time while the project is open.
 - **Remote control**: continue a chat on your phone or on claude.ai/code.
-- **Usage**: your limits in the status bar and when they reset.
+- **Usage**: your limits in the status bar and when they reset, next to the load of the processor, the graphics card and the memory.
 - **Terminal**: a button that opens a new tab with `claude`.
 - English and Russian.
 

@@ -25,11 +25,15 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.util.concurrency.AppExecutorUtil
 import io.github.david656558.agentpanel.cli.ClaudeNotFoundException
+import io.github.david656558.agentpanel.cli.Picture
 import io.github.david656558.agentpanel.cli.SessionInfo
 import io.github.david656558.agentpanel.cli.SessionStore
 import io.github.david656558.agentpanel.cli.json
 import io.github.david656558.agentpanel.cli.string
 import io.github.david656558.agentpanel.i18n.text
+import io.github.david656558.agentpanel.load.LoadListener
+import io.github.david656558.agentpanel.load.LoadPart
+import io.github.david656558.agentpanel.load.LoadService
 import io.github.david656558.agentpanel.schedule.Outcome
 import io.github.david656558.agentpanel.schedule.ScheduleListener
 import io.github.david656558.agentpanel.schedule.ScheduleService
@@ -78,7 +82,9 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
             subscribe(ClaudeSettingsListener.TOPIC, ClaudeSettingsListener { executor.execute(::postSettings) })
             subscribe(ScheduleListener.TOPIC, ScheduleListener { executor.execute(::postTasks) })
             subscribe(UsageListener.TOPIC, UsageListener { executor.execute(::postLimits) })
+            subscribe(LoadListener.TOPIC, LoadListener { if (component.isShowing) postLoad() })
         }
+        LoadService.getInstance().watch(this) { component.isShowing }
         UsageService.getInstance().watch(this) {
             executor.execute(::postUsage)
             openChats().any { it.running }
@@ -181,8 +187,9 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
             "send" -> {
                 // Claude reads files from disk, so it must see what is typed in the editor.
                 ApplicationManager.getApplication().invokeAndWait { FileDocumentManager.getInstance().saveAllDocuments() }
-                chat?.send(message.string("text").orEmpty())
+                chat?.send(message.string("text").orEmpty(), Picture.fromPage(message.get("pictures") as? JsonArray))
             }
+            "pastePictures" -> pastePictures(chat ?: return, message.string("text").orEmpty())
             "stop" -> chat?.interrupt()
             "setModel" -> {
                 val model = message.string("value") ?: DEFAULT_MODEL
@@ -220,6 +227,22 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
             "copy" -> onEdt { CopyPasteManager.getInstance().setContents(StringSelection(message.string("text").orEmpty())) }
             "openLink" -> message.string("url")
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { BrowserUtil.browse(it) }
+        }
+    }
+
+    /** The page has found no picture in the clipboard. When there is none for the plugin either, [text] is pasted. */
+    private fun pastePictures(chat: Chat, text: String) = onEdt {
+        val copied = CopyPasteManager.getInstance().contents
+        executor.execute {
+            if (!disposed) guarded(chat) {
+                val pictures = try {
+                    copied?.let(CopiedPictures::read).orEmpty()
+                } catch (e: IOException) {
+                    LOG.info("A copied picture cannot be read", e)
+                    return@guarded chat.showPictureProblem(e.message.orEmpty())
+                }
+                if (pictures.isNotEmpty()) chat.addPictures(pictures) else if (text.isNotEmpty()) insertText(text)
+            }
         }
     }
 
@@ -377,7 +400,12 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         })
     }
 
-    private fun postSettings() = bridge.post("settings", PanelSettings.toJson())
+    private fun postSettings() {
+        bridge.post("settings", PanelSettings.toJson())
+        postLoad()
+    }
+
+    private fun postLoad() = bridge.post("load", LoadPart.toJson(LoadService.getInstance().parts))
 
     private fun postFiles(message: JsonObject) {
         val words = message.string("query").orEmpty().lowercase()

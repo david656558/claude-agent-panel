@@ -5,7 +5,7 @@ let chat = null;
 function newTab(id) {
   const pane = el('div', { className: 'messages', hidden: true });
   $('#panes').append(pane);
-  const tab = { id, pane, commands: [], models: [], model: 'default', mode: 'default', draft: '', alert: '' };
+  const tab = { id, pane, commands: [], models: [], model: 'default', mode: 'default', draft: '', pictures: [], pictureProblem: '', alert: '' };
   state.chats.set(id, tab);
   return tab;
 }
@@ -28,7 +28,7 @@ function activate(tab) {
   tab.pane.hidden = false;
   if (before !== tab) {
     closeMenu(); hideSuggestions();
-    input.value = tab.draft; resize();
+    input.value = tab.draft; resize(); drawPictures();
     tab.pane.scrollTop = tab.atBottom ? tab.pane.scrollHeight : tab.scroll;
     toChat({ type: 'activate' });
     drawSkills();
@@ -96,7 +96,7 @@ function setBusy(busy) {
   drawChat();
 }
 function updateSend() {
-  const send = $('#send'), blank = !input.value.trim(), busy = !!state.active?.busy, stop = busy && blank;
+  const send = $('#send'), blank = !input.value.trim() && !state.active?.pictures.length, busy = !!state.active?.busy, stop = busy && blank;
   send.disabled = blank && !busy;
   send.classList.toggle('stop', stop);
   send.title = send.ariaLabel = t(stop ? 'stop' : 'send');
@@ -185,6 +185,7 @@ function onAssistant(blocks) {
 }
 function onUser(content, showText) {
   if (typeof content === 'string') { if (showText) showPrompt(content); return; }
+  if (showText) showPictures(picturesIn(content));
   for (const block of content) {
     if (block.type === 'tool_result') keepBottom(() => finishTool(block));
     else if (block.type === 'text' && showText) showPrompt(block.text);
@@ -361,18 +362,22 @@ function pick(index) {
 }
 function resize() { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; updateSend(); }
 function submit() {
-  const text = input.value.trim();
-  if (!text) { if (chat.busy) toChat({ type: 'stop' }); return; }
-  onPrompt({ text });
+  const text = input.value.trim(), tab = state.active, urls = tab.pictures.map(picture => picture.url);
+  if (!text && !urls.length) { if (chat.busy) toChat({ type: 'stop' }); return; }
+  // Pasted a moment ago.
+  if (urls.includes('')) { Promise.all(tab.pictures.map(picture => picture.ready)).then(() => { if (tab === state.active) submit(); }); return; }
+  onPrompt({ text, pictures: urls });
   chat.pane.scrollTop = chat.pane.scrollHeight;
-  toChat({ type: 'send', text });
+  toChat({ type: 'send', text, pictures: urls.map(url => ({ type: url.slice(5, url.indexOf(';')), data: url.slice(url.indexOf(',') + 1) })) });
+  tab.pictures = []; tab.pictureProblem = ''; drawPictures();
   input.value = ''; hideSuggestions(); resize();
 }
 /** A prompt on its way to Claude, typed here or taken from a scheduled task. */
-function onPrompt({ text }) {
-  if (!chat.title) chat.title = text.split('\n')[0].slice(0, 80);
+function onPrompt({ text, pictures = [] }) {
+  if (!chat.title) chat.title = text.split('\n')[0].slice(0, 80) || t('picture');
   chat.sent.push(text);
-  showUser(text);
+  showPictures(pictures);
+  if (text) showUser(text);
   setBusy(true);
 }
 input.addEventListener('input', () => { resize(); suggest(); });

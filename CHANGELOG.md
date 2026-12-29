@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Paste pictures into a question with Ctrl+V: a screenshot, a picture from the browser or a copied file. Saved chats show their pictures too.
+- The load of the processor, the graphics card and the memory next to the usage: in the status bar, under the chat and in the Usage tab. Each part can be switched off.
+
 ## 1.1.0
 
 - Worktrees: Claude works on a task in a copy of the project with a branch of its own. Create one from a task, see and merge its changes, open it in a new window, delete it.

@@ -4,11 +4,21 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
+    <p>1.2.0:</p>
+    <ul>
+      <li>Paste pictures into a question with Ctrl+V: a screenshot, a picture from the browser or a copied file. Saved chats show their pictures too.</li>
+      <li>The load of the processor, the graphics card and the memory next to the usage: in the status bar, under the chat and in the Usage tab. Each part can be switched off.</li>
+    </ul>
     <p>1.1.0:</p>
     <ul>
       <li>Worktrees: Claude works on a task in a copy of the project with a branch of its own. Create one from a task, see and merge its changes, open it in a new window, delete it.</li>
       <li>A button under the question shows where the chat works and moves it to a worktree with its history.</li>
       <li>Tasks on the schedule can run in a worktree.</li>
+    </ul>
+    <p>1.2.0:</p>
+    <ul>
+      <li>Картинки в вопросе: Ctrl+V вставляет снимок экрана, картинку из браузера или скопированный файл. В сохранённых чатах картинки тоже видны.</li>
+      <li>Нагрузка процессора, видеокарты и памяти рядом с Usage: в нижней строке, под чатом и на вкладке Usage. Каждую часть можно выключить.</li>
     </ul>
     <p>1.1.0:</p>
     <ul>
