@@ -19,8 +19,12 @@ import io.github.david656558.agentpanel.schedule.ScheduleService
 import io.github.david656558.agentpanel.schedule.ScheduledTask
 import io.github.david656558.agentpanel.settings.ClaudeSettings
 import io.github.david656558.agentpanel.settings.DEFAULT_MODEL
+import io.github.david656558.agentpanel.worktree.Place
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
+
+/** What Claude gets to do as soon as its chat has started, if anything. Without a model or a mode those from the settings apply. */
+data class Assignment(val prompt: String, val model: String = "", val permissionMode: String = "")
 
 /** What a chat needs from the panel around it. */
 interface ChatHost {
@@ -35,6 +39,9 @@ interface ChatHost {
 
     /** Claude has answered: files, saved sessions and usage may have changed. */
     fun answered(chat: Chat)
+
+    /** Claude runs in its folder now, which it may just have created. */
+    fun started(chat: Chat)
     fun fileChanged(path: Path)
     fun usageChanged()
 }
@@ -44,6 +51,7 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
     @Volatile
     private var session: ClaudeSession? = null
     val running: Boolean get() = session != null
+    val pid: Long? get() = session?.pid
 
     var sessionId: String? = null
         private set
@@ -67,18 +75,29 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
     private var generation = 0
     private var disposed = false
 
-    /** Starts a new chat in this tab, or continues [resume]. With [show] the page also switches to the tab. */
-    fun start(resume: SessionInfo? = null, scheduled: ScheduledTask? = null, show: Boolean = true) {
-        stopSession()
-        sessionId = resume?.id
-        directory = resume?.let { Path.of(it.directory) } ?: host.projectDirectory
-        blank = resume == null && scheduled == null
+    /**
+     * Starts a new chat in this tab, or continues [resume] or a copy of it ([fork]). With [show] the page also switches
+     * to the tab. Claude works in [place] and gets the [assignment] at once.
+     */
+    fun start(
+        resume: SessionInfo? = null,
+        scheduled: ScheduledTask? = null,
+        show: Boolean = true,
+        place: Place = resume?.let { Place.of(Path.of(it.directory)) } ?: Place.of(host.projectDirectory),
+        fork: Boolean = false,
+        assignment: Assignment? = scheduled?.let { Assignment(it.prompt, it.model, it.permissionMode) },
+    ) {
+        // Two processes must not write to the same chat.
+        if (resume != null && resume.id == sessionId) stop() else stopSession()
+        sessionId = resume?.id.takeUnless { fork }
+        directory = place.directory
+        blank = resume == null && assignment?.prompt.isNullOrEmpty()
         task = scheduled
         taskInTab = scheduled?.id
         val current = ++generation
         post("chat", json {
             addProperty("id", id)
-            addProperty("session", resume?.id)
+            addProperty("session", sessionId)
             addProperty("title", resume?.title ?: scheduled?.title)
             addProperty("directory", directory.toString())
             addProperty("show", show)
@@ -86,12 +105,15 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
         })
 
         fun ifCurrent(action: () -> Unit) = host.execute { if (current == generation && !disposed) action() }
-        val model = scheduled?.model?.ifEmpty { null } ?: settings.model ?: DEFAULT_MODEL
-        val mode = scheduled?.permissionMode?.ifEmpty { null } ?: settings.permissionMode ?: DEFAULT_MODE
+        val model = assignment?.model?.ifEmpty { null } ?: settings.model ?: DEFAULT_MODEL
+        val permissionMode = assignment?.permissionMode?.ifEmpty { null } ?: settings.permissionMode ?: DEFAULT_MODE
         val options = ClaudeSession.Options(
             resume = resume?.id,
             model = model.takeIf { it != DEFAULT_MODEL },
-            permissionMode = mode.takeIf { it != DEFAULT_MODE },
+            permissionMode = permissionMode.takeIf { it != DEFAULT_MODE },
+            worktree = place.worktree,
+            base = place.base,
+            fork = fork,
         )
         val listener = object : ClaudeSession.Listener {
             override fun onMessage(message: JsonObject) = ifCurrent { receive(message) }
@@ -103,7 +125,7 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
             }
         }
         val started = try {
-            ClaudeSession(directory, options, listener)
+            ClaudeSession(place.from, options, listener)
         } catch (e: Exception) {
             finishTask(Outcome.FAILED, if (e is ClaudeNotFoundException) text("claudeNotFound") else e.message.orEmpty())
             throw e
@@ -116,11 +138,12 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
                     val known = rememberModels(info, model, started)
                     post("info", info.apply { addProperty("selectedModel", known) })
                     host.usageChanged()
+                    host.started(this)
                     if (settings.remoteControl && info.get("remote_control_available")?.asBoolean == true) setRemote(true)
                 } else LOG.warn("claude did not initialize", error)
-                if (scheduled != null) {
-                    post("prompt", json { addProperty("text", scheduled.prompt) })
-                    sendPrompt(scheduled.prompt)
+                if (!assignment?.prompt.isNullOrEmpty()) {
+                    post("prompt", json { addProperty("text", assignment.prompt) })
+                    sendPrompt(assignment.prompt)
                 }
             }
         }
@@ -135,9 +158,14 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
 
     /** Starts anew after the saved session of this chat was closed, so its file can be deleted. */
     fun leaveSession() {
-        // Claude writes to the file while it closes.
-        val open = session
+        stop()
         start(show = false)
+    }
+
+    /** Stops claude and waits, because it still writes to its files while it closes. */
+    fun stop() {
+        val open = session
+        stopSession()
         open?.awaitExit()
     }
 

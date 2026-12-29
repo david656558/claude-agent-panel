@@ -32,7 +32,7 @@ class TextsTest {
 
     private companion object {
         val ASKED = listOf(
-            Regex("""\b(?:text|localized)\("(\w+)""""),
+            Regex("""\b(?:text|localized|WorktreeException)\("(\w+)""""),
             Regex("""\bt\('(\w+)'"""),
             Regex("""\bactionButton\('(\w+)'"""),
             Regex("""data-(?:t|title|name|hint)="(\w+)""""),

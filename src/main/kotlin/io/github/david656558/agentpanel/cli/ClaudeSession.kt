@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
+import io.github.david656558.agentpanel.worktree.Place
 import java.io.IOException
 import java.nio.file.Path
 import java.util.UUID
@@ -26,6 +27,11 @@ class ClaudeSession(
         val resume: String? = null,
         val model: String? = null,
         val permissionMode: String? = null,
+        /** The worktree to work in. Claude creates it when there is none with this name. */
+        val worktree: String? = null,
+        val base: Place.Base = Place.Base.HEAD,
+        /** Continues a copy of [resume] and leaves the chat itself where it is. */
+        val fork: Boolean = false,
         /** Only for [usage]: starts without plugins, hooks and MCP servers and saves no session. */
         val usageOnly: Boolean = false,
     )
@@ -59,6 +65,8 @@ class ClaudeSession(
             if (!disposed) listener.onExit(exitCode, errors.toString().trim())
         }
     }
+
+    val pid: Long get() = process.pid()
 
     fun initialize(): CompletableFuture<JsonObject> = request("initialize")
     fun usage(): CompletableFuture<JsonObject> = request("get_usage")
@@ -175,10 +183,10 @@ class ClaudeSession(
         if (!process.waitFor(EXIT_SECONDS, TimeUnit.SECONDS)) process.destroyForcibly().waitFor()
     }
 
-    private companion object {
-        val LOG = logger<ClaudeSession>()
-        const val MAX_ERROR_CHARS = 4_000
-        const val EXIT_SECONDS = 5L
+    internal companion object {
+        private val LOG = logger<ClaudeSession>()
+        private const val MAX_ERROR_CHARS = 4_000
+        private const val EXIT_SECONDS = 5L
 
         fun arguments(options: Options) = buildList {
             addAll(listOf("-p", "--verbose", "--include-partial-messages"))
@@ -186,6 +194,12 @@ class ClaudeSession(
             addAll(listOf("--permission-prompt-tool", "stdio"))
             if (options.usageOnly) addAll(listOf("--safe-mode", "--no-session-persistence"))
             options.resume?.let { addAll(listOf("--resume", it)) }
+            if (options.fork) add("--fork-session")
+            options.worktree?.let {
+                addAll(listOf("--worktree", it))
+                // Always said, because otherwise claude may set an existing worktree back to the main branch of the server.
+                addAll(listOf("--settings", json { add("worktree", json { addProperty("baseRef", options.base.name.lowercase()) }) }.toString()))
+            }
             options.model?.let { addAll(listOf("--model", it)) }
             options.permissionMode?.let { addAll(listOf("--permission-mode", it)) }
         }

@@ -3,13 +3,13 @@ package io.github.david656558.agentpanel.cli
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
-import java.awt.Desktop
+import io.github.david656558.agentpanel.worktree.Place
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 import kotlin.io.path.getLastModifiedTime
@@ -17,6 +17,8 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.readText
+
+data class RunningClaude(val pid: Long, val sessionId: String?, val directory: String)
 
 data class SessionInfo(
     val id: String,
@@ -35,7 +37,7 @@ data class SessionInfo(
  */
 class SessionStore(
     private val projectsDir: Path = ClaudeCli.configDir.resolve("projects"),
-    private val trash: (List<Path>) -> Unit = ::moveToSystemTrash,
+    private val trash: (List<Path>) -> Unit = Trash::move,
 ) {
     private data class Cached(val modified: Long, val size: Long, val info: SessionInfo?)
 
@@ -51,9 +53,9 @@ class SessionStore(
         return files.mapNotNull(::read).sortedByDescending { it.updatedAt }
     }
 
-    /** True while some claude, for example in a terminal, has this session open: it would write the file again. */
-    fun isOpen(id: String): Boolean = projectsDir.resolveSibling("sessions").takeIf { it.isDirectory() }
-        ?.listDirectoryEntries("*.json").orEmpty().any { file ->
+    /** Every claude that runs on this computer, for example in a terminal. */
+    fun running(): List<RunningClaude> = projectsDir.resolveSibling("sessions").takeIf { it.isDirectory() }
+        ?.listDirectoryEntries("*.json").orEmpty().mapNotNull { file ->
             val running = try {
                 JsonParser.parseString(file.readText()) as? JsonObject
             } catch (_: IOException) {
@@ -61,8 +63,12 @@ class SessionStore(
             } catch (_: JsonParseException) {
                 null
             }
-            running?.string("sessionId") == id && running.string("pid")?.toLongOrNull()?.let(ProcessHandle::of)?.isPresent == true
+            val pid = running?.string("pid")?.toLongOrNull()?.takeIf { ProcessHandle.of(it).isPresent } ?: return@mapNotNull null
+            RunningClaude(pid, running.string("sessionId"), running.string("cwd").orEmpty())
         }
+
+    /** True while some claude has this session open: it would write the file again. */
+    fun isOpen(id: String): Boolean = running().any { it.sessionId == id }
 
     /** Moves the session to the trash with the folder where Claude keeps its long tool results. */
     fun delete(session: SessionInfo) =
@@ -81,7 +87,7 @@ class SessionStore(
     private fun parse(file: Path, modified: Long): SessionInfo? {
         val (head, tail) = readEnds(file)
         val rows = head + tail
-        val directory = rows.firstNotNullOfOrNull { it.string("cwd") } ?: return null
+        val directory = directory(rows.mapNotNull { it.string("cwd") }) ?: return null
         val title = tail.last("custom-title", "customTitle")
             ?: head.last("custom-title", "customTitle")
             ?: tail.last("ai-title", "aiTitle")
@@ -95,6 +101,22 @@ class SessionStore(
             updatedAt = Instant.ofEpochMilli(modified),
             file = file,
         )
+    }
+
+    /**
+     * The folder where the chat started, as Claude also notes the folders it only looks into. A chat that later moved
+     * into a worktree, or out of it, belongs to its new folder.
+     */
+    private fun directory(visited: List<String>): String? {
+        val first = visited.firstOrNull() ?: return null
+        try {
+            val last = Path.of(visited.last())
+            Place.managed(last)?.let { (_, worktree) -> return worktree.toString() }
+            val (repository, worktree) = Place.managed(Path.of(first)) ?: return first
+            return (if (last.startsWith(repository)) repository else worktree).toString()
+        } catch (_: InvalidPathException) {
+            return first // Written on another system.
+        }
     }
 
     private fun List<JsonObject>.last(type: String, field: String): String? =
@@ -120,22 +142,7 @@ class SessionStore(
         }.toList()
 
     private companion object {
-        const val TRASH_SECONDS = 20L
         const val CHUNK_BYTES = 64L * 1024
         const val MAX_TITLE_CHARS = 120
-
-        fun moveToSystemTrash(files: List<Path>) {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH)) {
-                for (file in files) if (!Desktop.getDesktop().moveToTrash(file.toFile())) throw IOException("$file cannot be moved to the trash")
-                return
-            }
-            // Java cannot do it on Linux.
-            val process = ProcessBuilder(listOf("gio", "trash", "--") + files.map { it.toString() }).redirectErrorStream(true).start()
-            if (!process.waitFor(TRASH_SECONDS, TimeUnit.SECONDS)) {
-                process.destroy()
-                throw IOException("gio trash does not answer")
-            }
-            if (process.exitValue() != 0) throw IOException(process.inputReader().readText().trim())
-        }
     }
 }

@@ -7,7 +7,7 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const input = $('#input'), suggestions = $('#suggestions'), menu = $('#menu');
 const state = {
   chats: new Map(), active: null, sessions: [], folder: '', deleting: null, tasks: [], editing: null,
-  usage: null, limits: null, plan: '', limitsAt: 0, limitsFailed: false, period: 'day',
+  trees: null, tree: null, usage: null, limits: null, plan: '', limitsAt: 0, limitsFailed: false, period: 'day',
   settings: { showSession: true, showWeek: true, showModels: true, inPanel: true, warningPercent: 75, criticalPercent: 90, starred: [], knownModels: {} },
 };
 
@@ -66,10 +66,14 @@ function select(id, label, options, current, choose) {
 }
 /** Replaces the contents of a list and keeps the scroll position and the focus. */
 function redraw(list, ...nodes) {
-  const top = list.scrollTop, focused = list.contains(document.activeElement) && document.activeElement.id;
+  const top = list.scrollTop, before = document.activeElement, focused = list.contains(before) && before.id;
+  const typing = focused && before.matches('textarea,input[type=text]') ? [before.selectionStart, before.selectionEnd] : null;
   list.replaceChildren(...nodes.filter(node => node != null));
   list.scrollTop = top;
-  if (focused) document.getElementById(focused)?.focus();
+  const again = focused && document.getElementById(focused);
+  if (!again) return;
+  again.focus();
+  if (typing) again.setSelectionRange(...typing);
 }
 
 // ---------- Menus ----------

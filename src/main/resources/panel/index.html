@@ -35,12 +35,18 @@
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4.3 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.400L4.2 10l5.4-.8z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 6.400v11.200a.6.6 0 0 0 .9.500l8.7-5.600a.6.6 0 0 0 0-1L9.4 5.900a.6.6 0 0 0-.9.5z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 8a2.5 2.5 0 0 1 2.5-2.500h2.900l2.1 2.500h6A2.5 2.5 0 0 1 20 10.500v6a2.5 2.5 0 0 1-2.5 2.500h-11A2.5 2.5 0 0 1 4 16.500z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="7.5" cy="6.300" r="2.300"/><circle cx="7.5" cy="17.700" r="2.300"/><circle cx="16.500" cy="8.300" r="2.300"/><path d="M7.5 8.600v6.800M16.500 10.600c0 3.200-3.600 3-6.300 3.900-1.500.5-2.700 1.100-2.700 2"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 9.500h16M7.200 7.300v.1M9.600 7.300v.1"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M12 7.500v5M9.500 10h5M9.500 16h5"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="7.5" cy="6.300" r="2.300"/><circle cx="7.5" cy="17.700" r="2.300"/><circle cx="16.500" cy="13" r="2.300"/><path d="M7.5 8.600v6.800M7.500 8.600c.6 2.800 3 4.400 6.700 4.400"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V5M8 8.800 12 4.800l4 4M5 14.500V17a2.500 2.500 0 0 0 2.500 2.500h9A2.500 2.500 0 0 0 19 17v-2.500"/></symbol>
   <symbol id="i-remote" viewBox="0 0 24 24"><rect x="8.2" y="4" width="7.6" height="16" rx="2.2"/><path d="M11.3 17.200h1.400M5.2 9a5.2 5.2 0 0 0 0 6M18.8 9a5.2 5.2 0 0 1 0 6"/></symbol>
 </svg>
 <header>
   <div class="segmented" role="tablist" data-name="sections">
     <button role="tab" id="tab-chat" data-view="chat" aria-controls="chat" aria-selected="true" data-title="chat"><svg class="icon"><use href="#i-chat"/></svg><span data-t="chat"></span></button>
     <button role="tab" id="tab-sessions" data-view="sessions" aria-controls="sessions" aria-selected="false" tabindex="-1" data-title="sessions"><svg class="icon"><use href="#i-clock"/></svg><span data-t="sessions"></span></button>
+    <button role="tab" id="tab-worktrees" data-view="worktrees" aria-controls="worktrees" aria-selected="false" tabindex="-1" data-title="worktrees"><svg class="icon"><use href="#i-branch"/></svg><span data-t="worktrees"></span></button>
     <button role="tab" id="tab-skills" data-view="skills" aria-controls="skills" aria-selected="false" tabindex="-1" data-title="skills"><svg class="icon"><use href="#i-skills"/></svg><span data-t="skills"></span></button>
     <button role="tab" id="tab-schedule" data-view="schedule" aria-controls="schedule" aria-selected="false" tabindex="-1" data-title="schedule"><svg class="icon"><use href="#i-calendar"/></svg><span data-t="schedule"></span></button>
     <button role="tab" id="tab-usage" data-view="usage" aria-controls="usage" aria-selected="false" tabindex="-1" data-title="usage"><svg class="icon"><use href="#i-gauge"/></svg><span data-t="usage"></span></button>
@@ -60,6 +66,7 @@
       <div id="controls">
         <button type="button" id="model" class="pill" aria-haspopup="menu" aria-expanded="false" data-title="model"><span></span><svg class="icon"><use href="#i-updown"/></svg></button>
         <button type="button" id="mode" class="pill" aria-haspopup="menu" aria-expanded="false" data-title="mode"><span></span><svg class="icon"><use href="#i-updown"/></svg></button>
+        <button type="button" id="place" class="pill place" aria-haspopup="menu" aria-expanded="false" hidden><svg class="icon"><use href="#i-branch"/></svg><span></span></button>
         <button type="button" id="remote" class="pill remote" aria-haspopup="dialog" aria-expanded="false" data-title="remote"><svg class="icon"><use href="#i-remote"/></svg></button>
         <button id="send" type="submit"><svg class="icon"><use href="#i-send"/></svg></button>
       </div>
@@ -72,6 +79,7 @@
     </div>
     <div class="list"></div>
   </section>
+  <section id="worktrees" role="tabpanel" aria-labelledby="tab-worktrees" hidden><div class="list"></div></section>
   <section id="skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
     <div class="filter"><label class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" data-hint="search" data-name="searchSkills"></label></div>
     <div class="list"></div>

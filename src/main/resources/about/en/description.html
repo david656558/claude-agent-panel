@@ -1,4 +1,4 @@
-<p>Claude Code in a side panel of your IDE: several chats at once, saved sessions, skills, a schedule, remote control, your limits in the status bar and a button in the terminal.</p>
+<p>Claude Code in a side panel of your IDE: several chats at once, git worktrees, saved sessions, skills, a schedule, remote control, your limits in the status bar and a button in the terminal.</p>
 <p><b>What you need:</b> Claude Code installed on your computer and signed in. The plugin starts its <code>claude</code> command and has no sign-in of its own.</p>
 
 <h3>Chat</h3>
@@ -8,14 +8,14 @@
   <li>The open chats. A ring means Claude is working. A dot means it has finished or needs your answer.</li>
   <li>Before Claude changes a file or runs a command, it asks you. “Open diff” shows the whole edit before you allow it.</li>
   <li>Your question. Enter sends it, Shift+Enter starts a new line, <code>/</code> opens the skills, <code>@</code> adds a project file.</li>
-  <li>Model, permission mode (ask, accept edits, plan or auto) and remote control.</li>
+  <li>Model, permission mode (ask, accept edits, plan or auto), the folder where Claude works, and remote control.</li>
   <li>How much of your limits is used and when they reset.</li>
 </ol>
 <p>To ask about a piece of code, select it, right-click and choose “Add to Claude Chat”. The square button or Esc stops the answer.</p>
 
 <h3>Remote control</h3>
 <p>Continue the open chat on your phone or in a browser. Click the phone icon under your question and turn the switch on. The chat then appears in the Code section of the Claude app and on claude.ai/code. It works while the chat is open in the IDE.</p>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="354" style="background-image:url(remote.png);background-repeat:no-repeat"> </td></tr></table>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="376" style="background-image:url(remote.png);background-repeat:no-repeat"> </td></tr></table>
 
 <h3>Sessions</h3>
 <p>All saved chats, including those started in the terminal. A click continues a chat in the panel.</p>
@@ -26,6 +26,23 @@
   <li>Continue the chat in the terminal.</li>
   <li>Delete the chat. The plugin asks first and moves it to the system trash, so you can get it back.</li>
 </ol>
+
+<h3>Worktrees</h3>
+<p>A worktree is a copy of the project with a branch of its own. Claude works in it without touching your files, so several tasks can go on at the same time. The project has to be in git.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="512" style="background-image:url(worktrees.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>A new worktree. Write the task, and Claude creates the copy with its branch and starts. The name comes from the task, and you can change it.</li>
+  <li>What is new in each copy and what Claude does there now.</li>
+  <li>Back to the chat of this copy. A click on the row opens everything else.</li>
+</ol>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="672" style="background-image:url(worktree.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Give Claude a task in this copy.</li>
+  <li>See all changes as a diff, merge them into the main branch or create a pull request. Claude does the last two, and you see the request before you send it.</li>
+  <li>Open the copy in a new window of the IDE, in the terminal or in the file manager. Further down you can delete it: changed files go to the system trash, and a branch with new commits stays.</li>
+</ol>
+<p>The branch button under your question shows where the chat works. It moves the chat to another copy together with its history. A task from the schedule can also run in a worktree.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="408" style="background-image:url(move.png);background-repeat:no-repeat"> </td></tr></table>
 
 <h3>Skills</h3>
 <p>All skills and commands of your Claude. A click puts one into your question.</p>
@@ -44,7 +61,7 @@
   <li>A new task.</li>
 </ol>
 <p>Tasks run while their project is open in the IDE. If it was closed, the task runs when you open the project, unless you turn that off.</p>
-<table cellpadding="0" cellspacing="0" width="466"><tr><td height="556" style="background-image:url(task.png);background-repeat:no-repeat"> </td></tr></table>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="598" style="background-image:url(task.png);background-repeat:no-repeat"> </td></tr></table>
 
 <h3>Limits in the status bar</h3>
 <table cellpadding="0" cellspacing="0" width="466"><tr><td height="354" style="background-image:url(usage.png);background-repeat:no-repeat"> </td></tr></table>

@@ -4,8 +4,8 @@ function dayName(time) {
   return t(time >= today ? 'today' : time >= today - DAY ? 'yesterday' : time >= today - 6 * DAY ? 'lastWeek' : 'earlier');
 }
 const shortTime = time => time >= startOfToday() - DAY ? clock(time) : dateText(time, { day: 'numeric', month: 'short' });
-const folderName = path => path.split('/').pop() || path;
-function drawSessionLists() { drawSessions(); drawWelcomes(); }
+const folderName = path => path.split(/[\\/]/).pop() || path;
+function drawSessionLists() { drawSessions(); drawWelcomes(); drawTreesInView(); }
 function askToDelete(session) {
   state.deleting = session && { id: session.id };
   drawSessionLists();
@@ -29,7 +29,7 @@ function sessionRow(session) {
   const isOpen = [...state.chats.values()].some(tab => tab.sessionId === session.id);
   return el('div', { className: `row ${isOpen ? 'current' : ''}` },
     el('button', { className: 'open', type: 'button', title: `${session.title}\n${session.directory}`, onclick: () => { post({ type: 'openSession', id: session.id }); showView('chat'); } },
-      el('b', { textContent: session.title }), el('small', { textContent: [shortTime(session.updatedAt), folderName(session.directory), session.branch].filter(Boolean).join(' · ') })),
+      el('b', { textContent: session.title }), el('small', { textContent: [shortTime(session.updatedAt), folderName(session.directory), session.branch === `worktree-${folderName(session.directory)}` ? '' : session.branch].filter(Boolean).join(' · ') })),
     iconButton('terminal', t('toTerminal'), () => post({ type: 'openInTerminal', id: session.id })),
     el('button', { type: 'button', className: 'icon-button delete', title: t('deleteChat'), ariaLabel: t('deleteChatNamed', session.title), onclick: () => askToDelete(session) }, icon('trash')));
 }

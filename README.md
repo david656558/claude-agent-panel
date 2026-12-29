@@ -8,6 +8,7 @@
 
 - **Chats**: several at once, each in its own tab. Claude asks before it changes a file or runs a command, and you can open the whole edit as a diff first.
 - **Sessions**: every saved chat, including those from the terminal. Search, filter by folder, continue or delete.
+- **Worktrees**: Claude works on a task in a copy of the project with a branch of its own. See the changes, merge them, or move a chat there with its history.
 - **Skills**: those of the open project come first, then your starred ones.
 - **Schedule**: Claude does a task at a set time while the project is open.
 - **Remote control**: continue a chat on your phone or on claude.ai/code.

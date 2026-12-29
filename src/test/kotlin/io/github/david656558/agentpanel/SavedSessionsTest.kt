@@ -36,6 +36,20 @@ class SavedSessionsTest {
     }
 
     @Test
+    fun `a chat belongs to the worktree it moved to`() {
+        fun at(vararg folders: String) = folders.mapIndexed { index, folder -> """{"type":"user","uuid":"$index","cwd":"$folder","message":{"content":"hi"}}""" }
+        fun directory(vararg folders: String): String {
+            session("a", *at(*folders).toTypedArray(), """{"type":"ai-title","aiTitle":"${folders.joinToString()}"}""")
+            return SessionStore(projects).list().single().directory
+        }
+        val tree = "/home/me/app/.claude/worktrees/fix"
+        assertEquals("/home/me/app", directory("/home/me/app", "/home/me/app/lib"))
+        assertEquals(tree, directory("/home/me/app", "$tree/lib"))
+        assertEquals("/home/me/app", directory(tree, "/home/me/app"))
+        assertEquals("it only looked elsewhere", tree, directory(tree, "/tmp"))
+    }
+
+    @Test
     fun `name given by the user wins and the last prompt is the fallback`() {
         session("a", user("1", null, "hi"), """{"type":"custom-title","customTitle":"Mine"}""", """{"type":"ai-title","aiTitle":"Auto"}""")
         session("b", user("1", null, "hi"), """{"type":"last-prompt","lastPrompt":"\nsecond line\nthird"}""")

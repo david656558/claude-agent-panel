@@ -30,6 +30,7 @@ import io.github.david656558.agentpanel.cli.SessionStore
 import io.github.david656558.agentpanel.cli.json
 import io.github.david656558.agentpanel.cli.string
 import io.github.david656558.agentpanel.i18n.text
+import io.github.david656558.agentpanel.schedule.Outcome
 import io.github.david656558.agentpanel.schedule.ScheduleListener
 import io.github.david656558.agentpanel.schedule.ScheduleService
 import io.github.david656558.agentpanel.schedule.ScheduledTask
@@ -39,6 +40,7 @@ import io.github.david656558.agentpanel.settings.PanelSettings
 import io.github.david656558.agentpanel.terminal.ClaudeTerminalLauncher
 import io.github.david656558.agentpanel.usage.UsageListener
 import io.github.david656558.agentpanel.usage.UsageService
+import io.github.david656558.agentpanel.worktree.Place
 import java.awt.datatransfer.StringSelection
 import java.io.IOException
 import java.nio.file.Path
@@ -63,6 +65,8 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
 
     @Volatile
     private var disposed = false
+
+    private val worktrees = WorktreePart(project, projectDirectory, WorktreeHost())
 
     // Created last: the page can send messages as soon as it exists.
     private val bridge = PanelBridge(this) { message -> executor.execute { handle(message) } }
@@ -94,7 +98,13 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         val chat = newChat()
         guarded(chat) {
             openChats().filter { it !== active && it.isFinishedRunOf(task.id) }.forEach(::close)
-            chat.start(scheduled = task, show = false)
+            val place = task.worktree.ifEmpty { null }?.let { Place.of(Path.of(it)) }
+            if (place == null) chat.start(scheduled = task, show = false)
+            else if (place.directory.isDirectory()) chat.start(scheduled = task, show = false, place = place)
+            else {
+                ScheduleService.getInstance().finished(project, task.id, null, Outcome.FAILED, text("worktreeGone"), null)
+                close(chat)
+            }
         }
     }
 
@@ -106,7 +116,10 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         refreshFiles(chat.directory)
         postSessions()
         postUsage()
+        worktrees.refresh()
     }
+
+    override fun started(chat: Chat) = worktrees.refresh()
 
     override fun usageChanged() = postUsage()
 
@@ -156,12 +169,14 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
                 postSessions()
                 postTasks()
                 postLimits()
+                worktrees.refresh()
             }
             "activate" -> {
                 active = chat ?: return
                 postUsage()
             }
-            "newChat" -> chatForUse()?.let { if (it.running) it.show() else it.start() }
+            "newChat" -> newChat(message)
+            "moveChat" -> move(chat ?: return, Place.of(Path.of(message.string("path") ?: return)), message)
             "closeChat" -> close(chat ?: return)
             "send" -> {
                 // Claude reads files from disk, so it must see what is typed in the editor.
@@ -198,10 +213,55 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
             "deleteTask" -> schedule.delete(message.string("id").orEmpty())
             "runTask" -> schedule.run(project, message.string("id").orEmpty())
 
+            "worktrees", "createWorktree", "deleteWorktree", "worktreeChanges", "worktreeTerminal", "worktreeFolder", "worktreeWindow" ->
+                worktrees.handle(message)
+
             "set" -> PanelSettings.set(message.string("name").orEmpty(), message.get("value"))
             "copy" -> onEdt { CopyPasteManager.getInstance().setContents(StringSelection(message.string("text").orEmpty())) }
             "openLink" -> message.string("url")
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { BrowserUtil.browse(it) }
+        }
+    }
+
+    /** A new chat in the project or in the folder `path`, with a task for Claude or a `draft` for the user to send. */
+    private fun newChat(message: JsonObject) {
+        val path = message.string("path")?.let(Path::of)
+        if (path != null && !path.isDirectory()) return showError(text("folderGone", path))
+        val chat = chatForUse() ?: return
+        val assignment = message.assignment()
+        if (assignment.prompt.isEmpty() && chat.running && (path == null || path == chat.directory)) chat.show()
+        else chat.start(place = Place.of(path ?: projectDirectory), assignment = assignment)
+        message.string("draft")?.let(::insertText)
+    }
+
+    /** What the form for a worktree asks for; without a task a chat still gets the picked model and mode. */
+    private fun JsonObject.assignment() = Assignment(string("prompt").orEmpty().trim(), string("model").orEmpty(), string("mode").orEmpty())
+
+    /**
+     * Goes on with [chat] in another folder of the repository. Claude always takes a chat back to the worktree where it
+     * was, so only from the main folder can the chat itself move on; from elsewhere a copy does.
+     */
+    private fun move(chat: Chat, place: Place, message: JsonObject) {
+        val saved = chat.sessionId?.takeUnless { chat.blank }?.let { id -> store.list().find { it.id == id } }
+        val fork = saved != null && (place.worktree == null || Place.managed(chat.directory) != null || !chat.directory.startsWith(place.from))
+        chat.start(saved, place = place, fork = fork, assignment = message.assignment())
+    }
+
+    private inner class WorktreeHost : WorktreePart.Host {
+        override fun post(type: String, data: JsonObject) = bridge.post(type, data)
+        override fun execute(action: () -> Unit) = executor.execute { if (!disposed) guarded(null, action) }
+        override fun onEdt(action: () -> Unit) = this@ClaudePanel.onEdt(action)
+        override fun openChats() = this@ClaudePanel.openChats()
+        override fun chatsIn(directory: Path) = openChats().filter { it.directory.startsWith(directory) }
+        override fun close(chat: Chat) = this@ClaudePanel.close(chat)
+        override fun runningClaudes() = store.running()
+        override fun worktreesChanged() = executor.execute(::postSessions)
+
+        override fun startIn(place: Place, request: JsonObject) {
+            val moving = chats[request.string("chat")]
+            if (moving != null) return move(moving, place, request)
+            val chat = chatForUse() ?: return worktrees.problem("", text("tooManyChats", chats.size))
+            chat.start(place = place, assignment = request.assignment())
         }
     }
 
@@ -233,12 +293,16 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         val open = openChats().find { it.sessionId == info.id }
         if (open != null) open.show()
         else if (Path.of(info.directory).isDirectory()) chatForUse()?.start(info)
+        // The chats of a deleted worktree go on in the project.
+        else if (Place.managed(Path.of(info.directory))?.first?.let(projectDirectory::startsWith) == true) chatForUse()?.start(info, place = Place.of(projectDirectory))
         else showError(text("folderGone", info.directory))
     }
 
     private fun openInTerminal(info: SessionInfo) {
         require(SESSION_ID.matches(info.id)) { "Unexpected session id" }
-        onEdt { ClaudeTerminalLauncher.launch(project, "claude --resume ${info.id}", directory = info.directory) }
+        // The chats of a deleted worktree go on in the project.
+        val directory = info.directory.takeIf { Path.of(it).isDirectory() } ?: projectDirectory.toString()
+        onEdt { ClaudeTerminalLauncher.launch(project, "claude --resume ${info.id}", directory = directory) }
     }
 
     private fun findSession(message: JsonObject) = store.list().find { it.id == message.string("id") }
@@ -273,7 +337,7 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
                 addProperty("directory", it.directory)
                 addProperty("branch", it.gitBranch)
                 addProperty("updatedAt", it.updatedAt.toEpochMilli())
-                addProperty("here", Path.of(it.directory).startsWith(projectDirectory))
+                addProperty("here", Path.of(it.directory).let { folder -> folder.startsWith(projectDirectory) || worktrees.folders.any(folder::startsWith) })
             })
         }
         bridge.post("sessions", sessions)

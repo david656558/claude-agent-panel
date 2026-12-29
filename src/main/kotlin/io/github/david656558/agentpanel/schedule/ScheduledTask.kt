@@ -24,6 +24,8 @@ data class ScheduledTask(
     var prompt: String = "",
     /** The project in which the task runs. */
     var directory: String = "",
+    /** The worktree of that project in which Claude works, or empty for the project itself. */
+    var worktree: String = "",
     var repeat: Repeat = Repeat.DAILY,
     /** For example "09:00". Of an hourly task only the minutes count. */
     var time: String = "09:00",
@@ -74,6 +76,7 @@ data class ScheduledTask(
         addProperty("title", title)
         addProperty("prompt", prompt)
         addProperty("directory", directory)
+        addProperty("worktree", worktree)
         addProperty("repeat", repeat.name.lowercase())
         addProperty("time", time)
         addProperty("date", date)
@@ -96,6 +99,7 @@ data class ScheduledTask(
         repeat = Repeat.entries.find { it.name.lowercase() == form.string("repeat") } ?: repeat,
         time = form.string("time") ?: time,
         date = form.string("date").orEmpty(),
+        worktree = form.string("worktree").orEmpty(),
         weekday = form.string("weekday")?.toIntOrNull()?.takeIf { it in 1..7 } ?: weekday,
         model = form.string("model").orEmpty(),
         permissionMode = form.string("mode").orEmpty(),

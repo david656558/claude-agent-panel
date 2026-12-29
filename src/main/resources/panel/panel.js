@@ -1,6 +1,6 @@
 // ---------- Sections ----------
 const tabs = $$('header [role=tab]');
-const DRAW = { sessions: drawSessions, skills: drawSkills, schedule: drawSchedule, usage: drawUsage, settings: drawSettings };
+const DRAW = { sessions: drawSessions, worktrees: drawWorktrees, skills: drawSkills, schedule: drawSchedule, usage: drawUsage, settings: drawSettings };
 function showView(name) {
   closeMenu(); state.deleting = null;
   for (const tab of tabs) { const on = tab.dataset.view === name; tab.ariaSelected = String(on); tab.tabIndex = on ? 0 : -1; }
@@ -8,7 +8,7 @@ function showView(name) {
   drawDock();
   if (name === 'usage') $('#usage .list').classList.remove('still');
   DRAW[name]?.();
-  if (name === 'sessions' || name === 'usage') post({ type: name });
+  if (['sessions', 'worktrees', 'usage'].includes(name)) post({ type: name });
   if (name === 'chat') {
     if (state.active) { state.active.alert = ''; drawTabs(); }
     input.focus();
@@ -26,7 +26,7 @@ tabs.forEach((tab, index) => {
 });
 function drawEverything() {
   translate();
-  drawChat(); drawSessionLists(); drawSkills(); drawSchedule(); drawUsage(); drawSettings(); drawDock();
+  drawChat(); drawSessionLists(); drawWorktrees(); drawSkills(); drawSchedule(); drawUsage(); drawSettings(); drawDock();
 }
 
 // ---------- Messages from the plugin ----------
@@ -48,6 +48,8 @@ const handlers = {
     if (!tab.pane.children.length) drawWelcome();
     if (data.show || !state.active) activate(tab); else drawChat();
     tab.pane.scrollTop = tab.pane.scrollHeight;
+    // The form for a new worktree has done its work.
+    if (data.show && state.tree?.creating) { if (state.tree.draft && input.value === state.tree.draft) { input.value = ''; resize(); } state.tree = null; showView('chat'); }
   },
   show() { activate(chat); showView('chat'); },
   closed({ id }) {
@@ -71,6 +73,13 @@ const handlers = {
   toolCancelled({ id }) { document.getElementById(`ask-${id}`)?.remove(); },
   remote(remote) { chat.remote = remote; drawRemote(); },
   sessions(list) { state.sessions = list; drawSessionLists(); drawChat(); },
+  worktrees(found) { state.trees = found; drawChat(); drawWelcomes(); drawTreesInView(); if (!$('#schedule').hidden && !state.editing) drawSchedule(); },
+  worktreeProblem({ path, text }) {
+    const view = state.tree;
+    if (!view || (view.isNew ? path !== '' : path !== view.path)) return;
+    Object.assign(view, { problem: text, creating: false }); drawWorktrees();
+    $('#worktrees .list').scrollTop = 0;
+  },
   notDeleted({ id, text }) { state.deleting = { id, text }; drawSessionLists(); },
   usage(usage) { state.usage = usage; drawUsage(); },
   limits({ failed, at, plan, limits }) {
@@ -95,5 +104,6 @@ window.receive = ({ type, data, chat: id }) => {
   if (chat || !id || type === 'chat') handlers[type]?.(data);
   chat = state.active;
 };
+window.addEventListener('focus', () => { if (!$('#worktrees').hidden) post({ type: 'worktrees' }); });
 translate(); updateSend(); drawPills(); drawSkills(); drawDock(); drawUsage();
 post({ type: 'ready' });

@@ -125,7 +125,7 @@ class PanelBridge(parent: Disposable, private val onMessage: (JsonObject) -> Uni
 
     private companion object {
         /** They share one scope. The last one starts the page. */
-        val SCRIPTS = listOf("base.js", "markdown.js", "chat.js", "lists.js", "usage.js", "schedule.js", "settings.js", "panel.js")
+        val SCRIPTS = listOf("base.js", "markdown.js", "chat.js", "lists.js", "worktrees.js", "usage.js", "schedule.js", "settings.js", "panel.js")
         val FONTS = listOf(
             Font("Inter", "400 500", "Inter-Regular.otf"),
             Font("Inter", "600 700", "Inter-SemiBold.otf"),

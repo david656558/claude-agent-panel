@@ -49,9 +49,9 @@ function drawTabs() {
   strip.hidden = tabs.length < 2;
   strip.replaceChildren(...tabs.map(tab => {
     const on = tab === state.active, title = tabTitle(tab);
-    const mark = tab.alert ? 'alert' : tab.busy ? 'busy' : '';
-    const button = el('button', { type: 'button', role: 'tab', className: 'open', ariaSelected: String(on), tabIndex: on ? 0 : -1, title, onclick: () => { activate(tab); showView('chat'); } },
-      mark ? el('i', { className: mark, role: 'img', ariaLabel: t(tab.alert === 'ask' ? 'notifyAsks' : tab.alert ? 'done' : 'working') }) : null, el('span', { textContent: title }));
+    const mark = tab.alert ? 'alert' : tab.busy ? 'busy' : '', away = awayName(tab.directory);
+    const button = el('button', { type: 'button', role: 'tab', className: 'open', ariaSelected: String(on), tabIndex: on ? 0 : -1, title: away ? `${title}\n${t('worktree')}: ${away}` : title, onclick: () => { activate(tab); showView('chat'); } },
+      mark ? el('i', { className: mark, role: 'img', ariaLabel: t(tab.alert === 'ask' ? 'notifyAsks' : tab.alert ? 'done' : 'working') }) : away ? icon('branch') : null, el('span', { textContent: title }));
     button.addEventListener('keydown', event => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (step) { event.preventDefault(); activate(tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length]); }
@@ -65,6 +65,7 @@ function drawTabs() {
   if (focused) current?.focus();
   current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('#tab-chat').classList.toggle('alert', tabs.some(tab => tab.alert));
+  drawTreesInView();
 }
 function closeTab(tab, owner) {
   const close = () => post({ type: 'closeChat', chat: tab.id });
@@ -106,8 +107,9 @@ const showUser = text => add(el('div', { className: 'user', textContent: text })
 
 function drawWelcome() {
   if (chat.pane.childElementCount && !chat.pane.querySelector('.welcome')) return;
-  const recent = state.sessions.filter(session => session.here).slice(0, 3);
-  chat.pane.replaceChildren(el('div', { className: 'welcome' }, icon('logo'), say(el('h2'), 'welcome'), say(el('p'), 'welcomeNote'),
+  const away = awayName(chat.directory);
+  const recent = state.sessions.filter(session => away ? inside(session.directory, chat.directory) : session.here).slice(0, 3);
+  chat.pane.replaceChildren(el('div', { className: 'welcome' }, icon('logo'), say(el('h2'), 'welcome'), away ? say(el('p'), 'welcomeAway', away) : say(el('p'), 'welcomeNote'),
     recent.length ? group(t('continue'), recent.map(sessionRow)) : null));
 }
 function drawWelcomes() {
@@ -282,6 +284,7 @@ function drawPills() {
   const tab = state.active, model = tab?.models.find(m => m.value === tab.model);
   $('#model span').textContent = model ? modelName(model) : t('model');
   $('#mode span').textContent = modeName(tab?.mode || 'default');
+  drawPlace();
   drawRemote();
 }
 function selectMode(mode) { chat.mode = mode; drawPills(); }

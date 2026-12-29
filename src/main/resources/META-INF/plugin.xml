@@ -4,21 +4,17 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
-    <p>1.0.1: a new logo.</p>
-    <p>1.0.0, the first public version:</p>
+    <p>1.1.0:</p>
     <ul>
-      <li>Several chats at once in a side panel, with saved sessions, skills and usage limits.</li>
-      <li>Schedule: Claude does tasks at a set time.</li>
-      <li>Remote control: continue a chat on your phone or in a browser.</li>
-      <li>English and Russian.</li>
+      <li>Worktrees: Claude works on a task in a copy of the project with a branch of its own. Create one from a task, see and merge its changes, open it in a new window, delete it.</li>
+      <li>A button under the question shows where the chat works and moves it to a worktree with its history.</li>
+      <li>Tasks on the schedule can run in a worktree.</li>
     </ul>
-    <p>1.0.1: новый логотип.</p>
-    <p>1.0.0, первая публичная версия:</p>
+    <p>1.1.0:</p>
     <ul>
-      <li>Несколько чатов сразу в боковой панели, сохранённые сессии, скиллы и лимиты.</li>
-      <li>Расписание: Claude выполняет задачи в нужное время.</li>
-      <li>Удалённый контроль: продолжайте чат с телефона или в браузере.</li>
-      <li>Английский и русский язык.</li>
+      <li>Worktree: Claude выполняет задачу в копии проекта со своей веткой. Копию можно создать прямо из задачи, посмотреть и влить её изменения, открыть в новом окне, удалить.</li>
+      <li>Кнопка под полем вопроса показывает, где работает чат, и переносит его в worktree вместе с историей.</li>
+      <li>Задачи из расписания могут работать в worktree.</li>
     </ul>
   ]]></change-notes>
   <resource-bundle>io.github.david656558.agentpanel.PluginPage</resource-bundle>
@@ -37,6 +33,7 @@
     <postStartupActivity implementation="io.github.david656558.agentpanel.schedule.ScheduleStarter"/>
     <!-- Errors that users report in the IDE are shown to the author on the plugin's page in the store. -->
     <errorHandler implementation="com.intellij.diagnostic.JetBrainsMarketplaceErrorReportSubmitter"/>
+    <directoryIndexExcludePolicy implementation="io.github.david656558.agentpanel.worktree.WorktreeFolderPolicy"/>
     <notificationGroup id="Claude Agent Panel" displayType="BALLOON"/>
     <toolWindow id="Claude Agent Panel" anchor="right" icon="/icons/logoToolWindow.svg"
                 factoryClass="io.github.david656558.agentpanel.panel.ClaudeToolWindowFactory"/>
