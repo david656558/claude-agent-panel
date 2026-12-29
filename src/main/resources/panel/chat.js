@@ -103,7 +103,7 @@ function updateSend() {
   send.querySelector('use').setAttribute('href', stop ? '#i-stop' : '#i-send');
 }
 const showError = (key, ...values) => add(say(el('div', { className: 'error', role: 'alert' }), key, ...values));
-const showUser = text => add(el('div', { className: 'user', textContent: text }));
+const showUser = text => add(el('div', { className: 'user', innerHTML: withLinks(text, url => `<a href="#" data-link="${url}">${url}</a>`) }));
 
 function drawWelcome() {
   if (chat.pane.childElementCount && !chat.pane.querySelector('.welcome')) return;
@@ -328,6 +328,7 @@ $('#remote').addEventListener('click', event => {
 });
 
 // ---------- Composer ----------
+const mirror = $('#mirror');
 let picks = [], picked = 0, wordStart = 0;
 function currentWord() {
   const before = input.value.slice(0, input.selectionStart), match = before.match(/(^|\s)([@/][^\s]*)$/);
@@ -360,7 +361,17 @@ function pick(index) {
   input.setRangeText(picks[index].value, wordStart, input.selectionStart, 'end');
   hideSuggestions(); resize();
 }
-function resize() { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; updateSend(); }
+function resize() { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; drawLinks(); updateSend(); }
+/** A text field has one colour, so a text with links is drawn again under it. */
+function drawLinks() {
+  const linked = linksIn(input.value).length > 0;
+  mirror.hidden = !linked;
+  input.classList.toggle('linked', linked);
+  input.title = linked ? t('openLinkHint') : '';
+  // A line break at the very end only counts when something follows it.
+  mirror.innerHTML = linked ? `${withLinks(input.value, url => `<span>${url}</span>`)}\n` : '';
+  mirror.scrollTop = input.scrollTop;
+}
 function submit() {
   const text = input.value.trim(), tab = state.active, urls = tab.pictures.map(picture => picture.url);
   if (!text && !urls.length) { if (chat.busy) toChat({ type: 'stop' }); return; }
@@ -382,13 +393,20 @@ function onPrompt({ text, pictures = [] }) {
 }
 input.addEventListener('input', () => { resize(); suggest(); });
 input.addEventListener('blur', hideSuggestions);
+input.addEventListener('scroll', () => { mirror.scrollTop = input.scrollTop; });
+input.addEventListener('click', event => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  const at = input.selectionStart, link = linksIn(input.value).find(link => link.at <= at && at <= link.end);
+  if (link) toChat({ type: 'openLink', url: link.url });
+});
 input.addEventListener('keydown', event => {
   if (event.isComposing) return;
+  if (event.key === 'Enter' && event.shiftKey) return;
   if (picks.length && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) {
     event.preventDefault();
     if (event.key === 'ArrowDown') movePick(1); else if (event.key === 'ArrowUp') movePick(-1);
     else if (event.key === 'Escape') hideSuggestions(); else pick(picked);
-  } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); }
+  } else if (event.key === 'Enter') { event.preventDefault(); submit(); }
   else if (event.key === 'Escape' && chat.busy) toChat({ type: 'stop' });
 });
 $('#composer').addEventListener('submit', event => { event.preventDefault(); submit(); });

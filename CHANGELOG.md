@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+- Shift+Enter starts a new line. The IDE used to take the key for an action of its own.
+- Links are blue in the question and in your messages. A click opens a link in a message, Ctrl+click one in the question.
+- More room between the chat and the question.
+
 ## 1.2.2
 
 - CPU, GPU and RAM can be left out of the status bar and the block under the chat and still be seen in the hover card and the Usage tab, like the limits.

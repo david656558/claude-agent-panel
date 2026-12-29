@@ -5,8 +5,10 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.ide.ui.LafManagerListener
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
@@ -18,10 +20,13 @@ import com.intellij.util.ui.UIUtil
 import io.github.david656558.agentpanel.cli.json
 import io.github.david656558.agentpanel.i18n.Language
 import io.github.david656558.agentpanel.i18n.Texts
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import java.nio.file.Path
 import java.util.Base64
 import java.util.UUID
 import javax.swing.JComponent
+import javax.swing.KeyStroke
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
@@ -45,6 +50,9 @@ class PanelBridge(parent: Disposable, private val onMessage: (JsonObject) -> Uni
         }
         ApplicationManager.getApplication().messageBus.connect(this)
             .subscribe(LafManagerListener.TOPIC, LafManagerListener { post("theme", theme()) })
+        // Without an action of its own here the IDE uses Shift+Enter for one from the keymap, and the page never sees the key.
+        DumbAwareAction.create { post("newLine", JsonObject()) }
+            .registerCustomShortcutSet(CustomShortcutSet(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK)), component, this)
         browser.loadHTML(page())
     }
 

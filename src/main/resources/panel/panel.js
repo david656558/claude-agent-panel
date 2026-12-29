@@ -94,6 +94,8 @@ const handlers = {
   },
   tasks(tasks) { state.tasks = tasks; if (!state.editing) drawSchedule(); },
   files({ query, paths }) { const word = currentWord(); if (word === null || word[0] !== '@' || word.slice(1).toLowerCase() !== query) return; showSuggestions(paths.map(path => ({ value: `@${path} `, label: path }))); },
+  /** The IDE has taken Shift+Enter, see PanelBridge. */
+  newLine() { if (document.activeElement.matches('textarea')) document.execCommand('insertText', false, '\n'); },
   insert({ text }) { showView('chat'); input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end'); resize(); },
   settings(settings) {
     state.settings = settings;

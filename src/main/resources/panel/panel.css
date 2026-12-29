@@ -63,7 +63,7 @@ section { height:100%; display:flex; flex-direction:column; min-height:0; }
 .chat-tab i { flex:none; width:7px; height:7px; border-radius:50%; } .chat-tab .alert { background:var(--accent); } .chat-tab .busy { width:10px; height:10px; border:2px solid var(--muted); border-top-color:transparent; animation:spin .8s linear infinite; }
 
 /* ---------- Chat ---------- */
-.messages { display:flex; flex-direction:column; gap:12px; }
+.messages { display:flex; flex-direction:column; gap:12px; padding-bottom:20px; }
 .messages > * { flex:none; max-width:100%; }
 .enter { animation:rise .28s var(--spring); }
 @keyframes rise { from { opacity:0; transform:translateY(8px); } }
@@ -123,9 +123,11 @@ details .body { padding:2px 0 4px; }
 @keyframes breathe { 50% { opacity:.45; transform:scale(.82) rotate(30deg); } }
 
 /* ---------- Composer ---------- */
-#composer { position:relative; margin:0 10px 10px; background:var(--raised); border:1px solid var(--hairline); border-radius:var(--r-l); transition:border-color var(--quick),box-shadow var(--quick); }
+#composer { position:relative; margin:6px 10px 10px; background:var(--raised); border:1px solid var(--hairline); border-radius:var(--r-l); transition:border-color var(--quick),box-shadow var(--quick); }
 #composer:focus-within { border-color:color-mix(in srgb,var(--accent) 65%,var(--bg)); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
-#input { display:block; width:100%; resize:none; border:0; outline:0; background:none; padding:11px 14px 4px; max-height:240px; }
+#field { position:relative; }
+#input { position:relative; display:block; width:100%; resize:none; border:0; outline:0; background:none; padding:11px 14px 4px; max-height:240px; } #input.linked { color:transparent; caret-color:var(--fg); }
+#mirror { position:absolute; inset:0; padding:11px 14px 4px; overflow:hidden auto; white-space:pre-wrap; overflow-wrap:break-word; } #mirror span { color:var(--blue); }
 #input::placeholder,input::placeholder { color:var(--muted); opacity:1; }
 #pictures { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:11px 12px 0; } #pictures .bad { flex-basis:100%; font-size:var(--small); line-height:1.4; }
 .picture { position:relative; display:block; } .picture .loading { display:block; width:56px; height:56px; border-radius:10px; background:var(--fill); animation:pulse 1.4s ease-in-out infinite; }

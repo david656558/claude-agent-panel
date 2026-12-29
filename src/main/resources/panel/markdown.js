@@ -13,11 +13,26 @@ function highlight(code) {
   return html + escapeHtml(code.slice(at));
 }
 
+/** The web addresses in plain text. A stop or a bracket after an address belongs to the sentence around it. */
+function linksIn(text) {
+  return [...text.matchAll(/https?:\/\/[^\s<>"'`«»“”]+/gi)].map(match => {
+    let url = match[0];
+    while (/[.,;:!?…*]$/.test(url) || (/[)\]}]$/.test(url) && url.split(url.at(-1)).length > url.split({ ')': '(', ']': '[', '}': '{' }[url.at(-1)]).length)) url = url.slice(0, -1);
+    return { url, at: match.index, end: match.index + url.length };
+  }).filter(({ url }) => /\/\/[^/]/.test(url));
+}
+/** Text that a person typed, as HTML: it stays as it is, and [link] draws the addresses in it. */
+function withLinks(text, link) {
+  let html = '', at = 0;
+  for (const { url, end } of linksIn(text)) { html += escapeHtml(text.slice(at, end - url.length)) + link(escapeHtml(url)); at = end; }
+  return html + escapeHtml(text.slice(at));
+}
+
 function inline(text) {
   const codes = [];
   return escapeHtml(text.replace(/`([^`\n]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`))
     .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, label, url) => `<a href="#" data-link="${url}">${label}</a>`)
-    .replace(/(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?])/g, (_, before, url) => `${before}<a href="#" data-link="${url}">${url}</a>`)
+    .replace(/(^|[\s(*])(https?:\/\/[^\s<)]*[^\s<).,;:!?*])/g, (_, before, url) => `${before}<a href="#" data-link="${url}">${url}</a>`)
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^\w*])\*([^*\s][^*\n]*)\*(?!\w)/g, '$1<em>$2</em>')
     .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')

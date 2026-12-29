@@ -63,7 +63,10 @@
     <form id="composer">
       <div id="suggestions" class="popup" role="listbox" data-name="hints" hidden></div>
       <div id="pictures" hidden></div>
-      <textarea id="input" rows="2" data-name="message" data-hint="ask"></textarea>
+      <div id="field">
+        <div id="mirror" aria-hidden="true" hidden></div>
+        <textarea id="input" rows="2" data-name="message" data-hint="ask"></textarea>
+      </div>
       <div id="controls">
         <button type="button" id="model" class="pill" aria-haspopup="menu" aria-expanded="false" data-title="model"><span></span><svg class="icon"><use href="#i-updown"/></svg></button>
         <button type="button" id="mode" class="pill" aria-haspopup="menu" aria-expanded="false" data-title="mode"><span></span><svg class="icon"><use href="#i-updown"/></svg></button>

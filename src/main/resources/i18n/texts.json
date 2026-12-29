@@ -102,6 +102,7 @@
 "message":["Message for Claude","Сообщение для Claude"],
 "ask":["Ask Claude or paste a picture…  / for skills, @ for files","Спросите Claude или вставьте картинку…  / — скиллы, @ — файлы"],
 "picture":["Picture","Картинка"],
+"openLinkHint":["Ctrl+click opens the link","Ctrl+клик открывает ссылку"],
 "openPicture":["Show the picture","Показать картинку"],
 "removePicture":["Remove the picture","Убрать картинку"],
 "badPicture":["This picture cannot be read. Claude takes PNG, JPEG, GIF and WebP.","Эту картинку не удалось прочитать. Подходят PNG, JPEG, GIF и WebP."],
