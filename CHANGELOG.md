@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- A new logo.
+
 ## 1.0.0
 
 The first public version.

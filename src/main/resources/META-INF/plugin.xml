@@ -4,14 +4,16 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
-    <p>The first public version.</p>
+    <p>1.0.1: a new logo.</p>
+    <p>1.0.0, the first public version:</p>
     <ul>
       <li>Several chats at once in a side panel, with saved sessions, skills and usage limits.</li>
       <li>Schedule: Claude does tasks at a set time.</li>
       <li>Remote control: continue a chat on your phone or in a browser.</li>
       <li>English and Russian.</li>
     </ul>
-    <p>Первая публичная версия.</p>
+    <p>1.0.1: новый логотип.</p>
+    <p>1.0.0, первая публичная версия:</p>
     <ul>
       <li>Несколько чатов сразу в боковой панели, сохранённые сессии, скиллы и лимиты.</li>
       <li>Расписание: Claude выполняет задачи в нужное время.</li>
