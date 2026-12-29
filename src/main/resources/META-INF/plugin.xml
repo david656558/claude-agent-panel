@@ -1,0 +1,66 @@
+<idea-plugin>
+  <id>io.github.david656558.agentpanel</id>
+  <name>Claude Agent Panel</name>
+  <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
+  <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
+  <change-notes><![CDATA[
+    <p>The first public version.</p>
+    <ul>
+      <li>Several chats at once in a side panel, with saved sessions, skills and usage limits.</li>
+      <li>Schedule: Claude does tasks at a set time.</li>
+      <li>Remote control: continue a chat on your phone or in a browser.</li>
+      <li>English and Russian.</li>
+    </ul>
+    <p>Первая публичная версия.</p>
+    <ul>
+      <li>Несколько чатов сразу в боковой панели, сохранённые сессии, скиллы и лимиты.</li>
+      <li>Расписание: Claude выполняет задачи в нужное время.</li>
+      <li>Удалённый контроль: продолжайте чат с телефона или в браузере.</li>
+      <li>Английский и русский язык.</li>
+    </ul>
+  ]]></change-notes>
+  <resource-bundle>io.github.david656558.agentpanel.PluginPage</resource-bundle>
+
+  <dependencies>
+    <plugin id="com.intellij.modules.platform"/>
+    <plugin id="org.jetbrains.plugins.terminal"/>
+    <plugin id="com.intellij.modules.jcef"/>
+    <module name="intellij.libraries.jcef"/>
+    <module name="intellij.platform.ui.jcef"/>
+    <module name="intellij.terminal.frontend"/>
+  </dependencies>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <postStartupActivity implementation="io.github.david656558.agentpanel.terminal.TerminalTitleButtonInstaller"/>
+    <postStartupActivity implementation="io.github.david656558.agentpanel.schedule.ScheduleStarter"/>
+    <!-- Errors that users report in the IDE are shown to the author on the plugin's page in the store. -->
+    <errorHandler implementation="com.intellij.diagnostic.JetBrainsMarketplaceErrorReportSubmitter"/>
+    <notificationGroup id="Claude Agent Panel" displayType="BALLOON"/>
+    <toolWindow id="Claude Agent Panel" anchor="right" icon="/icons/logoToolWindow.svg"
+                factoryClass="io.github.david656558.agentpanel.panel.ClaudeToolWindowFactory"/>
+    <statusBarWidgetFactory id="io.github.david656558.agentpanel.usage" order="before Position"
+                            implementation="io.github.david656558.agentpanel.usage.UsageStatusBarWidgetFactory"/>
+    <applicationConfigurable id="io.github.david656558.agentpanel.settings" parentId="tools" displayName="Claude Agent Panel"
+                             instance="io.github.david656558.agentpanel.settings.ClaudeConfigurable"/>
+  </extensions>
+
+  <projectListeners>
+    <listener class="io.github.david656558.agentpanel.terminal.TerminalRegisteredListener"
+              topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"/>
+  </projectListeners>
+
+  <actions>
+    <action id="io.github.david656558.agentpanel.OpenClaudeInTerminal"
+            class="io.github.david656558.agentpanel.terminal.OpenClaudeInTerminalAction"
+            text="Claude"
+            description="Open a new terminal tab and start Claude"
+            icon="/icons/logo.svg"/>
+    <action id="io.github.david656558.agentpanel.AddSelection"
+            class="io.github.david656558.agentpanel.panel.AddSelectionAction"
+            text="Add to Claude Chat"
+            description="Insert a reference to the selected lines into the Claude chat"
+            icon="/icons/logo.svg">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>

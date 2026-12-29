@@ -1,0 +1,99 @@
+// ---------- Sections ----------
+const tabs = $$('header [role=tab]');
+const DRAW = { sessions: drawSessions, skills: drawSkills, schedule: drawSchedule, usage: drawUsage, settings: drawSettings };
+function showView(name) {
+  closeMenu(); state.deleting = null;
+  for (const tab of tabs) { const on = tab.dataset.view === name; tab.ariaSelected = String(on); tab.tabIndex = on ? 0 : -1; }
+  for (const section of $$('main > section')) section.hidden = section.id !== name;
+  drawDock();
+  if (name === 'usage') $('#usage .list').classList.remove('still');
+  DRAW[name]?.();
+  if (name === 'sessions' || name === 'usage') post({ type: name });
+  if (name === 'chat') {
+    if (state.active) { state.active.alert = ''; drawTabs(); }
+    input.focus();
+  }
+}
+tabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => showView(tab.dataset.view));
+  tab.addEventListener('keydown', event => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    showView(next.dataset.view); next.focus();
+  });
+});
+function drawEverything() {
+  translate();
+  drawChat(); drawSessionLists(); drawSkills(); drawSchedule(); drawUsage(); drawSettings(); drawDock();
+}
+
+// ---------- Messages from the plugin ----------
+const handlers = {
+  theme(theme) {
+    const root = document.documentElement.style;
+    for (const name of ['bg', 'fg', 'code', 'size']) root.setProperty(`--${name}`, theme[name]);
+    root.setProperty('--font', `"${theme.font}", sans-serif`);
+    root.setProperty('--mono', `"${theme.mono}", monospace`);
+    root.colorScheme = theme.scheme;
+  },
+  chat(data) {
+    const tab = state.chats.get(data.id) || newTab(data.id);
+    chat = tab;
+    resetTab(tab, data);
+    tab.loading = true;
+    for (const row of data.history || []) row.type === 'assistant' ? onAssistant(Array.isArray(row.message.content) ? row.message.content : [{ type: 'text', text: row.message.content }]) : onUser(row.message.content, true);
+    tab.loading = false;
+    if (!tab.pane.children.length) drawWelcome();
+    if (data.show || !state.active) activate(tab); else drawChat();
+    tab.pane.scrollTop = tab.pane.scrollHeight;
+  },
+  show() { activate(chat); showView('chat'); },
+  closed({ id }) {
+    const closing = state.chats.get(id), open = [...state.chats.values()], at = open.indexOf(closing);
+    if (!closing) return;
+    closing.pane.remove();
+    state.chats.delete(id);
+    if (state.active === closing) { state.active = null; const next = open[at + 1] || open[at - 1]; if (next) activate(next); }
+    drawChat(); drawSessionLists();
+  },
+  info(info) {
+    chat.commands = visibleCommands(info.commands); chat.models = info.models || [];
+    chat.model = chat.models.some(m => m.value === info.selectedModel) ? info.selectedModel : 'default';
+    chat.remoteAvailable = info.remote_control_available !== false;
+    selectMode(info.current_permission_mode || 'default');
+    drawSkills();
+  },
+  message: onMessage,
+  prompt: onPrompt,
+  tool: onTool,
+  toolCancelled({ id }) { document.getElementById(`ask-${id}`)?.remove(); },
+  remote(remote) { chat.remote = remote; drawRemote(); },
+  sessions(list) { state.sessions = list; drawSessionLists(); drawChat(); },
+  notDeleted({ id, text }) { state.deleting = { id, text }; drawSessionLists(); },
+  usage(usage) { state.usage = usage; drawUsage(); },
+  limits({ failed, at, plan, limits }) {
+    state.limitsFailed = failed;
+    if (limits) Object.assign(state, { limits, plan, limitsAt: at });
+    drawDock(); drawUsage();
+  },
+  tasks(tasks) { state.tasks = tasks; if (!state.editing) drawSchedule(); },
+  files({ query, paths }) { const word = currentWord(); if (word === null || word[0] !== '@' || word.slice(1).toLowerCase() !== query) return; showSuggestions(paths.map(path => ({ value: `@${path} `, label: path }))); },
+  insert({ text }) { showView('chat'); input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end'); resize(); },
+  settings(settings) {
+    state.settings = settings;
+    if (settings.currentLanguage === language) { drawDock(); drawUsage(); drawSkills(); if (!menuOwner) drawSettings(); }
+    else { language = settings.currentLanguage; drawEverything(); }
+  },
+  error({ text, ended }) { if (ended) setBusy(false); if (chat === state.active) showView('chat'); showError(text); alertTab('done'); },
+  exit({ text }) { setBusy(false); showError('claudeExited', text); alertTab('done'); },
+};
+window.receive = ({ type, data, chat: id }) => {
+  if (id) chat = state.chats.get(id);
+  // A closed tab can still get late messages.
+  if (chat || !id || type === 'chat') handlers[type]?.(data);
+  chat = state.active;
+};
+translate(); updateSend(); drawPills(); drawSkills(); drawDock(); drawUsage();
+post({ type: 'ready' });

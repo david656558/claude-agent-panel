@@ -1,0 +1,44 @@
+# Claude Agent Panel
+
+**A plugin for JetBrains IDEs** (RubyMine, IntelliJ IDEA, PyCharm, WebStorm and others) that puts Claude Code in a side panel.
+
+**Плагин для JetBrains IDE** (RubyMine, IntelliJ IDEA, PyCharm, WebStorm и других): Claude Code в боковой панели.
+
+<img src="src/main/resources/about/en/chat.png" width="460" alt="Three chats in tabs. Claude asks to allow a change and shows it.">
+
+- **Chats**: several at once, each in its own tab. Claude asks before it changes a file or runs a command, and you can open the whole edit as a diff first.
+- **Sessions**: every saved chat, including those from the terminal. Search, filter by folder, continue or delete.
+- **Skills**: those of the open project come first, then your starred ones.
+- **Schedule**: Claude does a task at a set time while the project is open.
+- **Remote control**: continue a chat on your phone or on claude.ai/code.
+- **Usage**: your limits in the status bar and when they reset.
+- **Terminal**: a button that opens a new tab with `claude`.
+- English and Russian.
+
+## What you need
+
+- A JetBrains IDE 2026.3 or newer
+- [Claude Code](https://code.claude.com/docs) installed on your computer and signed in
+
+The plugin starts the `claude` command that you already have. It has no sign-in of its own and collects no data.
+
+## Install
+
+Build the zip as described below, then choose **Settings | Plugins | ⚙ | Install Plugin from Disk…**
+
+## Build
+
+You need JDK 25. Gradle downloads it when it is missing.
+
+```bash
+./gradlew buildPlugin    # the zip appears in build/distributions
+./gradlew test verifyPlugin
+```
+
+To build against an IDE that is already installed, instead of downloading RubyMine, add `-PinstalledIde=/path/to/ide`.
+
+## Licence
+
+[MIT](LICENSE) © 2026 David Kirakosyan
+
+This is an unofficial plugin. It is not affiliated with or endorsed by Anthropic or JetBrains. Claude and Claude Code are trademarks of Anthropic.

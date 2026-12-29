@@ -1,0 +1,76 @@
+<p>Claude Code в боковой панели вашей IDE: несколько чатов сразу, сохранённые сессии, скиллы, расписание, удалённый контроль, лимиты в нижней строке и кнопка в терминале.</p>
+<p><b>Что нужно:</b> установленный на компьютере Claude Code, в который вы уже вошли. Плагин запускает его команду <code>claude</code>, своего входа у плагина нет.</p>
+
+<h3>Чат</h3>
+<p>Нажмите иконку Claude Agent Panel на правой панели. Кнопка справа вверху начинает ещё один чат. Чаты работают независимо: пока Claude занят в одном, можно спрашивать в другом.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="604" style="background-image:url(chat.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Открытые чаты. Кольцо значит, что Claude работает. Точка значит, что он закончил или ждёт вашего ответа.</li>
+  <li>Прежде чем изменить файл или запустить команду, Claude спрашивает разрешение. «Открыть diff» показывает всю правку до того, как вы её разрешите.</li>
+  <li>Ваш вопрос. Enter отправляет, Shift+Enter начинает новую строку, <code>/</code> открывает скиллы, <code>@</code> добавляет файл проекта.</li>
+  <li>Модель, режим разрешений (спрашивать, принимать правки, план или авто) и удалённый контроль.</li>
+  <li>Сколько лимитов потрачено и когда сброс.</li>
+</ol>
+<p>Чтобы спросить о куске кода, выделите его, нажмите правой кнопкой мыши и выберите «Добавить в чат Claude». Остановить ответ можно квадратной кнопкой или клавишей Esc.</p>
+
+<h3>Удалённый контроль</h3>
+<p>Продолжайте открытый чат с телефона или в браузере. Нажмите значок телефона под полем вопроса и включите переключатель. Чат появится в разделе Code приложения Claude и на claude.ai/code. Он работает, пока чат открыт в IDE.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="354" style="background-image:url(remote.png);background-repeat:no-repeat"> </td></tr></table>
+
+<h3>Сессии</h3>
+<p>Все сохранённые чаты, в том числе начатые в терминале. Клик по чату продолжает его в панели.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="444" style="background-image:url(sessions.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Поиск по названию, папке и ветке.</li>
+  <li>Только чаты одной папки или открытого проекта.</li>
+  <li>Продолжить чат в терминале.</li>
+  <li>Удалить чат. Плагин переспросит и переместит его в корзину системы, откуда чат можно вернуть.</li>
+</ol>
+
+<h3>Скиллы</h3>
+<p>Все скиллы и команды вашего Claude. Клик вставляет команду в вопрос.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="380" style="background-image:url(skills.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Скиллы из папки <code>.claude/skills</code> открытого проекта всегда сверху.</li>
+  <li>Звёздочка держит скилл в «Избранных» и ставит его первым, когда вы вводите <code>/</code>.</li>
+</ol>
+
+<h3>Расписание</h3>
+<p>Claude выполняет задачу в нужное время, в отдельном чате, и показывает уведомление, когда закончит.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="504" style="background-image:url(schedule.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Запустить задачу сейчас или выключить её.</li>
+  <li>Как прошёл последний запуск. Клик открывает его чат.</li>
+  <li>Новая задача.</li>
+</ol>
+<p>Задачи выполняются, пока их проект открыт в IDE. Если он был закрыт, задача запустится, когда вы откроете проект. Это можно отключить.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="556" style="background-image:url(task.png);background-repeat:no-repeat"> </td></tr></table>
+
+<h3>Лимиты в нижней строке</h3>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="354" style="background-image:url(usage.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Лимиты видны всегда: сессия, неделя и отдельные модели, например Fable, если такой лимит есть в вашем тарифе. Наведите мышь, чтобы увидеть подробности. Клик открывает окошко, которое не исчезает.</li>
+  <li>«Обновить» сразу запрашивает новые цифры. Сами они обновляются каждые 5 минут, это время можно поменять в настройках.</li>
+  <li>Предупреждение, если при таком темпе лимит кончится раньше сброса.</li>
+</ol>
+<p>Синий цвет означает, что запас есть, жёлтый включается с 75%, красный с 90%.</p>
+
+<h3>Вкладка Usage</h3>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="666" style="background-image:url(usage-tab.png);background-repeat:no-repeat"> </td></tr></table>
+<ol>
+  <li>Обновить цифры.</li>
+  <li>Все лимиты и время их сброса.</li>
+  <li>Когда лимит кончится при таком темпе.</li>
+  <li>На что ушли лимиты за сутки или неделю: модели, скиллы, инструменты. Ниже есть советы, как экономить.</li>
+</ol>
+
+<h3>Настройки</h3>
+<p>Последняя вкладка панели или <b>Settings | Tools | Claude Agent Panel</b>. Язык берётся из IDE, но можно выбрать английский или русский. Ниже выбирают, где показывать лимиты, кружки или линии и команду для кнопки в терминале.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="682" style="background-image:url(settings.png);background-repeat:no-repeat"> </td></tr></table>
+
+<h3>Кнопка в терминале</h3>
+<p>Кнопка Claude справа вверху в терминале открывает новую вкладку и запускает там <code>claude</code>.</p>
+<table cellpadding="0" cellspacing="0" width="466"><tr><td height="88" style="background-image:url(terminal.png);background-repeat:no-repeat"> </td></tr></table>
+
+<h3>О плагине</h3>
+<p>Это неофициальный плагин. Он не связан с Anthropic и не одобрен ею. Claude и Claude Code являются торговыми марками Anthropic. Сам плагин не собирает никаких данных. Исходный код открыт под лицензией MIT: <a href="https://github.com/david656558/claude-agent-panel">github.com/david656558/claude-agent-panel</a>.</p>
