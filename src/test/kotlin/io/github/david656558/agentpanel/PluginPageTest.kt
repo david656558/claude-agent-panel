@@ -17,7 +17,7 @@ class PluginPageTest {
 
     private fun page(language: Language): String {
         Texts.forced = language
-        return PluginPage().getString("plugin.io.github.david656558.agentpanel.description")
+        return PluginPage().getString("plugin.david656558.agentpanel.description")
     }
 
     @Test

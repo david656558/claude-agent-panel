@@ -14,7 +14,7 @@ class PluginPage : ListResourceBundle() {
     override fun getContents(): Array<Array<Any>> {
         val page = checkNotNull(javaClass.getResource("/about/${Texts.language.code}/description.html")).readText()
         val withPictures = PICTURE.replace(page) { "url(${javaClass.getResource("/about/${Texts.language.code}/${it.groupValues[1]}")})" }
-        return arrayOf(arrayOf("plugin.io.github.david656558.agentpanel.description", withPictures))
+        return arrayOf(arrayOf("plugin.david656558.agentpanel.description", withPictures))
     }
 
     private companion object {

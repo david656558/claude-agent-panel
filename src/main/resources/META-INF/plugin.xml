@@ -1,5 +1,5 @@
 <idea-plugin>
-  <id>io.github.david656558.agentpanel</id>
+  <id>david656558.agentpanel</id>
   <name>Claude Agent Panel</name>
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
