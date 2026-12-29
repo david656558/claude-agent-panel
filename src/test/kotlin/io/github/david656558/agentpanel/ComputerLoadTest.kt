@@ -86,13 +86,15 @@ class ComputerLoadTest {
     }
 
     @Test
-    fun `only what the user picked and the computer tells is shown`() {
+    fun `all that the computer tells is shown and what is not picked is marked`() {
         Texts.forced = Language.RUSSIAN
         val load = ComputerLoad(97, 12, Memory(159 * gigabyte / 10, 311 * gigabyte / 10), null)
         val settings = ClaudeSettings.Values()
         assertEquals(listOf(LoadPart("CPU", 97, "потоков: 12"), LoadPart("RAM", 51, "15,9 из 31,1\u00a0ГБ")), load.parts(settings))
         settings.showCpu = false
-        assertEquals(listOf("RAM"), load.parts(settings).map { it.name })
+        assertEquals(listOf("CPU" to false, "RAM" to true), load.parts(settings).map { it.name to it.picked })
+        settings.showLoad = false
+        assertEquals(emptyList<LoadPart>(), load.parts(settings))
         assertEquals(listOf(LoadPart.Level.NORMAL, LoadPart.Level.WARNING, LoadPart.Level.CRITICAL), listOf(84, 85, 95).map { LoadPart("CPU", it, "").level })
     }
 }

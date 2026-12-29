@@ -67,9 +67,13 @@ class ClaudeConfigurable : BoundConfigurable("Claude Agent Panel") {
             }
         }
         group(localized("computer")) {
-            row { checkBox(localized("showCpu")).bindSelected(values::showCpu) }
-            row { checkBox(localized("showGpu")).bindSelected(values::showGpu).comment(localized("gpuNote"), COMMENT_WIDTH) }
-            row { checkBox(localized("showMemory")).bindSelected(values::showMemory) }
+            lateinit var load: Cell<JBCheckBox>
+            row { load = checkBox(localized("showLoad")).bindSelected(values::showLoad).comment(localized("showLoadNote"), COMMENT_WIDTH) }
+            indent {
+                row { checkBox(localized("showCpu")).bindSelected(values::showCpu) }
+                row { checkBox(localized("showGpu")).bindSelected(values::showGpu).comment(localized("gpuNote"), COMMENT_WIDTH) }
+                row { checkBox(localized("showMemory")).bindSelected(values::showMemory).comment(localized("computerNote"), COMMENT_WIDTH) }
+            }.enabledIf(load.selected)
         }
         group(localized("where")) {
             lateinit var statusBar: Cell<JBCheckBox>

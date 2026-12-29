@@ -36,7 +36,7 @@ class LoadService : Disposable {
     private val ticker = AppExecutorUtil.getAppScheduledExecutorService()
         .scheduleWithFixedDelay(::measure, 0, SECONDS, TimeUnit.SECONDS)
 
-    /** What the user wants to see of the last measurement. */
+    /** The last measurement, unless the user does not want to see any. */
     val parts: List<LoadPart> get() = latest?.parts().orEmpty()
 
     /** Goes on until [viewer] is disposed. [isVisible] is asked before each measurement, on any thread. */
@@ -46,15 +46,9 @@ class LoadService : Disposable {
     }
 
     private fun measure() {
-        val wanted = ClaudeSettings.getInstance().state
-        if (!wanted.showCpu && !wanted.showGpu && !wanted.showMemory || viewers.none { it() }) return
+        if (!ClaudeSettings.getInstance().state.showLoad || viewers.none { it() }) return
         try {
-            latest = ComputerLoad(
-                if (wanted.showCpu) processor.read() else null,
-                Runtime.getRuntime().availableProcessors(),
-                if (wanted.showMemory) MemorySensor.read() else null,
-                if (wanted.showGpu) graphics.read() else null,
-            )
+            latest = ComputerLoad(processor.read(), Runtime.getRuntime().availableProcessors(), MemorySensor.read(), graphics.read())
         } catch (e: RuntimeException) {
             // Without this the ticker would stop for good.
             LOG.error("The load of the computer cannot be measured", e)

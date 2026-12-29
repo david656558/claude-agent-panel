@@ -15,7 +15,7 @@ const val AUTHOR_MAIL = "david656558a@gmail.com"
 object PanelSettings {
     private val switches: Map<String, KMutableProperty1<Values, Boolean>> = listOf(
         Values::showSession, Values::showWeek, Values::showModels,
-        Values::showCpu, Values::showGpu, Values::showMemory,
+        Values::showLoad, Values::showCpu, Values::showGpu, Values::showMemory,
         Values::inStatusBar, Values::statusBarIcon, Values::statusBarCaptions, Values::lines, Values::inPanel,
         Values::remoteControl,
     ).associateBy { it.name }

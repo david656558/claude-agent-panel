@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+
+- CPU, GPU and RAM can be left out of the status bar and the block under the chat and still be seen in the hover card and the Usage tab, like the limits.
+- A new switch hides the load of the computer everywhere.
+
 ## 1.2.0
 
 - Paste pictures into a question with Ctrl+V: a screenshot, a picture from the browser or a copied file. Saved chats show their pictures too.
