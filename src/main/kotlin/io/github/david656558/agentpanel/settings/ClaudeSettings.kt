@@ -38,7 +38,10 @@ class ClaudeSettings : SimplePersistentStateComponent<ClaudeSettings.Values>(Val
         var showWeek by property(true)
         var showModels by property(true)
 
-        /** The load of the computer. */
+        /** Without it the load of the computer is not measured and shown nowhere. */
+        var showLoad by property(true)
+
+        /** The parts of the load in the status bar and under the chat. Like the limits, the card and the Usage tab show all. */
         var showCpu by property(true)
         var showGpu by property(true)
         var showMemory by property(true)

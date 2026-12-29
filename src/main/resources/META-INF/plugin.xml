@@ -4,6 +4,11 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
+    <p>1.2.2:</p>
+    <ul>
+      <li>CPU, GPU and RAM can be left out of the status bar and the block under the chat and still be seen in the hover card and the Usage tab, like the limits.</li>
+      <li>A new switch hides the load of the computer everywhere.</li>
+    </ul>
     <p>1.2.0:</p>
     <ul>
       <li>Paste pictures into a question with Ctrl+V: a screenshot, a picture from the browser or a copied file. Saved chats show their pictures too.</li>
@@ -14,6 +19,11 @@
       <li>Worktrees: Claude works on a task in a copy of the project with a branch of its own. Create one from a task, see and merge its changes, open it in a new window, delete it.</li>
       <li>A button under the question shows where the chat works and moves it to a worktree with its history.</li>
       <li>Tasks on the schedule can run in a worktree.</li>
+    </ul>
+    <p>1.2.2:</p>
+    <ul>
+      <li>CPU, GPU и RAM можно убрать из нижней строки и блока под чатом, а в окошке при наведении и на вкладке Usage они останутся, как и лимиты.</li>
+      <li>Новый переключатель скрывает нагрузку компьютера везде.</li>
     </ul>
     <p>1.2.0:</p>
     <ul>

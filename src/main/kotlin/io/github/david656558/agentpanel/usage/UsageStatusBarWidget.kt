@@ -71,6 +71,7 @@ class UsageStatusBarWidget : CustomStatusBarWidget {
         IdeTooltipManager.getInstance().setCustomTooltip(strip, tooltip)
         showLatest()
         UsageService.getInstance().watch(this)
+        // Also when the strip shows no load: the card needs numbers as soon as it opens.
         LoadService.getInstance().watch(this) { strip.isShowing }
         timer.start()
     }
@@ -126,10 +127,11 @@ class UsageStrip : JComponent() {
 
     private var items = emptyList<Item>()
 
+    /** Keeps only what the user picked for the strip. */
     var load: List<LoadPart> = emptyList()
         set(value) {
             val before = preferredSize
-            field = value
+            field = value.filter { it.picked }
             if (preferredSize != before) revalidate()
             repaint()
         }

@@ -8,7 +8,7 @@ const input = $('#input'), suggestions = $('#suggestions'), menu = $('#menu');
 const state = {
   chats: new Map(), active: null, sessions: [], folder: '', deleting: null, tasks: [], editing: null,
   trees: null, tree: null, usage: null, load: [], limits: null, plan: '', limitsAt: 0, limitsFailed: false, period: 'day',
-  settings: { showSession: true, showWeek: true, showModels: true, showCpu: true, showGpu: true, showMemory: true, inPanel: true, warningPercent: 75, criticalPercent: 90, starred: [], knownModels: {} },
+  settings: { showSession: true, showWeek: true, showModels: true, showLoad: true, showCpu: true, showGpu: true, showMemory: true, inPanel: true, warningPercent: 75, criticalPercent: 90, starred: [], knownModels: {} },
 };
 
 // ---------- Texts ----------

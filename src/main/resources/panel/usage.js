@@ -14,30 +14,33 @@ const value = percent => el('span', { className: 'value num' }, String(percent),
 
 /** The meters of the computer in the dock and in the Usage tab. They stay in place and only get new numbers. */
 const loadMeters = [el('span', { className: 'load' }), el('div', { className: 'load' })];
+/** What the user picked for the dock. The Usage tab shows everything. */
+const pickedLoad = () => state.load.filter(part => part.picked);
 function showLoad(parts) {
-  const same = parts.map(part => part.name).join() === state.load.map(part => part.name).join();
+  const names = list => list.map(part => `${part.name} ${part.picked}`).join(), same = names(parts) === names(state.load);
   state.load = parts;
+  const shown = [pickedLoad(), parts];
   if (!same) {
-    for (const meters of loadMeters) meters.replaceChildren(...parts.map(({ name }) => el('span', { className: 'meter' }, el('span', { className: 'name', textContent: name }), value(0), bar(0, name), el('small'))));
+    loadMeters.forEach((meters, place) => meters.replaceChildren(...shown[place].map(({ name }) => el('span', { className: 'meter' }, el('span', { className: 'name', textContent: name }), value(0), bar(0, name), el('small')))));
     drawDock(); drawUsage();
   }
-  for (const meters of loadMeters) parts.forEach(({ name, percent, detail, level }, index) => {
+  loadMeters.forEach((meters, place) => shown[place].forEach(({ name, percent, detail, level }, index) => {
     const meter = meters.children[index], line = meter.querySelector('.bar');
     meter.className = `meter ${level}`; meter.title = `${name}: ${percent}% · ${detail}`;
     meter.querySelector('.value').firstChild.data = percent; meter.lastChild.textContent = detail;
     line.style.setProperty('--percent', `${percent}%`); line.ariaValueNow = String(percent);
-  });
+  }));
 }
 
 function drawDock() {
   const dock = $('#dock'), { showSession, showWeek, showModels, inPanel } = state.settings, all = limits();
   const shown = all.filter(l => l.model ? showModels : l.weekly ? showWeek : showSession);
   // The Usage tab shows the same limits in full.
-  const none = all.length > 0 && !shown.length, computer = state.load.length > 0;
+  const none = all.length > 0 && !shown.length, load = pickedLoad(), computer = load.length > 0;
   dock.hidden = !inPanel || !$('#usage').hidden || (none && !computer);
   const fill = (label, ...meters) => {
     dock.replaceChildren(...(meters.length ? [el('span', { className: 'limits' }, ...meters)] : []), ...(computer ? [loadMeters[0]] : []));
-    dock.ariaLabel = [label, ...state.load.map(part => `${part.name}: ${part.percent}%`)].join('. ');
+    dock.ariaLabel = [label, ...load.map(part => `${part.name}: ${part.percent}%`)].join('. ');
   };
   if (none) return fill(t('usage'));
   if (!shown.length) {

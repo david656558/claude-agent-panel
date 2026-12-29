@@ -23,16 +23,16 @@ data class Gpu(val percent: Int, val name: String, val memory: Memory? = null)
 
 /** How busy the computer is. What it does not tell is null. */
 data class ComputerLoad(val cpu: Int?, val threads: Int, val memory: Memory?, val gpu: Gpu?) {
-    /** The parts that the user wants to see. */
-    fun parts(settings: ClaudeSettings.Values = ClaudeSettings.getInstance().state): List<LoadPart> = listOfNotNull(
-        cpu?.takeIf { settings.showCpu }?.let { LoadPart("CPU", it, text("threads", threads)) },
-        gpu?.takeIf { settings.showGpu }?.let { LoadPart("GPU", it.percent, it.memory?.toString() ?: it.name) },
-        memory?.takeIf { settings.showMemory }?.let { LoadPart("RAM", it.percent, it.toString()) },
+    /** Everything the computer tells, or nothing when the user has switched the load off. */
+    fun parts(settings: ClaudeSettings.Values = ClaudeSettings.getInstance().state): List<LoadPart> = if (!settings.showLoad) emptyList() else listOfNotNull(
+        cpu?.let { LoadPart("CPU", it, text("threads", threads), settings.showCpu) },
+        gpu?.let { LoadPart("GPU", it.percent, it.memory?.toString() ?: it.name, settings.showGpu) },
+        memory?.let { LoadPart("RAM", it.percent, it.toString(), settings.showMemory) },
     )
 }
 
-/** One meter in the status bar, its card and the panel. */
-data class LoadPart(val name: String, val percent: Int, val detail: String) {
+/** One meter in the card and the Usage tab. The status bar and the block under the chat show only what is [picked]. */
+data class LoadPart(val name: String, val percent: Int, val detail: String, val picked: Boolean = true) {
     enum class Level { NORMAL, WARNING, CRITICAL }
 
     val level: Level get() = if (percent >= CRITICAL_PERCENT) Level.CRITICAL else if (percent >= WARNING_PERCENT) Level.WARNING else Level.NORMAL
@@ -46,6 +46,7 @@ data class LoadPart(val name: String, val percent: Int, val detail: String) {
                 addProperty("name", part.name)
                 addProperty("percent", part.percent)
                 addProperty("detail", part.detail)
+                addProperty("picked", part.picked)
                 addProperty("level", if (part.level == Level.NORMAL) "" else part.level.name.lowercase())
             })
         }
