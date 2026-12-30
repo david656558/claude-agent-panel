@@ -32,6 +32,14 @@ class ClaudeSession(
         val base: Place.Base = Place.Base.HEAD,
         /** Continues a copy of [resume] and leaves the chat itself where it is. */
         val fork: Boolean = false,
+        /** The last message of [resume] that Claude still knows. Without it that is the newest one. */
+        val upTo: String? = null,
+        /** The id for a new chat or a copy. Without it claude makes one up. */
+        val sessionId: String? = null,
+        /** The name for a new chat or a copy. Without it claude finds one. */
+        val name: String? = null,
+        /** Claude tells what it thinks about. Otherwise many models leave that empty. */
+        val showThinking: Boolean = false,
         /** Only for [usage]: starts without plugins, hooks and MCP servers and saves no session. */
         val usageOnly: Boolean = false,
     )
@@ -68,9 +76,22 @@ class ClaudeSession(
 
     val pid: Long get() = process.pid()
 
-    fun initialize(): CompletableFuture<JsonObject> = request("initialize")
+    /** With [suggestions] a `prompt_suggestion` follows every answer: what the user may want to say next. */
+    fun initialize(suggestions: Boolean = false): CompletableFuture<JsonObject> =
+        request("initialize") { if (suggestions) addProperty("promptSuggestions", true) }
+
     fun usage(): CompletableFuture<JsonObject> = request("get_usage")
+
+    /** Claude goes on with the prompts that are still waiting, if there are any. */
     fun interrupt(): CompletableFuture<JsonObject> = request("interrupt")
+
+    /** Makes Claude take the waiting prompts at once. It only stops what cannot go on in the background. */
+    fun sendWaiting(): CompletableFuture<JsonObject> = request("interrupt") { addProperty("send_now", true) }
+
+    /** Takes back a prompt that is still waiting. Claude reports it as cancelled, unless it has just begun with it. */
+    fun takeBack(promptId: String): CompletableFuture<JsonObject> =
+        request("cancel_async_message") { addProperty("message_uuid", promptId) }
+
     fun setModel(model: String): CompletableFuture<JsonObject> = request("set_model") { addProperty("model", model) }
     fun setPermissionMode(mode: String): CompletableFuture<JsonObject> =
         request("set_permission_mode") { addProperty("mode", mode) }
@@ -79,17 +100,21 @@ class ClaudeSession(
     fun remoteControl(enabled: Boolean): CompletableFuture<JsonObject> =
         request("remote_control") { addProperty("enabled", enabled) }
 
-    /** Claude looks for a skill in the last part of a prompt, so the text follows the [pictures]. */
-    fun sendPrompt(text: String, pictures: List<Picture> = emptyList()) = send(json {
+    /**
+     * While Claude works, the prompt waits until the running tools have finished. `command_lifecycle` messages tell what
+     * becomes of it. Claude looks for a skill in the last part of a prompt, so the text follows the pictures.
+     */
+    fun sendPrompt(prompt: Prompt) = send(json {
         addProperty("type", "user")
+        addProperty("uuid", prompt.id)
         add("message", json {
             addProperty("role", "user")
-            if (pictures.isEmpty()) addProperty("content", text)
+            if (prompt.pictures.isEmpty()) addProperty("content", prompt.text)
             else add("content", JsonArray().apply {
-                pictures.forEach { add(it.toBlock()) }
-                if (text.isNotBlank()) add(json {
+                prompt.pictures.forEach { add(it.toBlock()) }
+                if (prompt.text.isNotBlank()) add(json {
                     addProperty("type", "text")
-                    addProperty("text", text)
+                    addProperty("text", prompt.text)
                 })
             })
         })
@@ -203,11 +228,16 @@ class ClaudeSession(
             if (options.usageOnly) addAll(listOf("--safe-mode", "--no-session-persistence"))
             options.resume?.let { addAll(listOf("--resume", it)) }
             if (options.fork) add("--fork-session")
-            options.worktree?.let {
-                addAll(listOf("--worktree", it))
+            options.upTo?.let { addAll(listOf("--resume-session-at", it)) }
+            options.sessionId?.let { addAll(listOf("--session-id", it)) }
+            options.name?.let { addAll(listOf("--name", it)) }
+            options.worktree?.let { addAll(listOf("--worktree", it)) }
+            val settings = json {
                 // Always said, because otherwise claude may set an existing worktree back to the main branch of the server.
-                addAll(listOf("--settings", json { add("worktree", json { addProperty("baseRef", options.base.name.lowercase()) }) }.toString()))
+                if (options.worktree != null) add("worktree", json { addProperty("baseRef", options.base.name.lowercase()) })
+                if (options.showThinking) addProperty("showThinkingSummaries", true)
             }
+            if (settings.size() > 0) addAll(listOf("--settings", settings.toString()))
             options.model?.let { addAll(listOf("--model", it)) }
             options.permissionMode?.let { addAll(listOf("--permission-mode", it)) }
         }

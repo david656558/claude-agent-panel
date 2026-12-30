@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0
+
+- Messages while Claude works, as in the terminal. They wait above the question, and Claude reads them after the current step. Until then you can change them (↑ takes all of them back) or drop them. “Send now” or Ctrl+Enter makes Claude read them at once.
+- Change a message you have sent and ask again. The chat goes on from there, and the arrows under the message lead to its other versions. Files that Claude has already changed stay as they are.
+- The branch button under an answer continues the chat from there in a new tab. The chat itself stays as it is.
+- Claude suggests what to say next in the empty question, and Tab takes it.
+- Thinking and changed files are shown at once. The step you opened last is highlighted.
+- Saved chats also show what you said while Claude was working. These messages used to be missing.
+- Stopping an answer no longer shows an error, and Enter in an empty question no longer stops Claude.
+- A new logo.
+
 ## 1.2.3
 
 - Shift+Enter starts a new line. The IDE used to take the key for an action of its own.

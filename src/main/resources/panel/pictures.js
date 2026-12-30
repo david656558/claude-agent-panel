@@ -25,8 +25,9 @@ async function readPicture(file) {
 }
 /** Puts pictures into the draft of [tab]; each one has its place at once and appears when it has been read. */
 function addPictures(files, tab = state.active) {
-  tab.pictureProblem = files.length > MAX_PICTURES - tab.pictures.length ? t('tooManyPictures', MAX_PICTURES) : '';
-  for (const file of files.slice(0, MAX_PICTURES - tab.pictures.length)) {
+  const room = Math.max(0, MAX_PICTURES - tab.pictures.length);
+  tab.pictureProblem = files.length > room ? t('tooManyPictures', MAX_PICTURES) : '';
+  for (const file of files.slice(0, room)) {
     const picture = { url: '' };
     picture.ready = readPicture(file).then(url => { picture.url = url; }, () => {
       tab.pictures = tab.pictures.filter(other => other !== picture); tab.pictureProblem = t('badPicture');
@@ -51,8 +52,6 @@ function openPicture(url) {
 }
 viewer.addEventListener('click', () => viewer.close());
 viewer.addEventListener('close', () => viewer.replaceChildren());
-/** Above the text of a message. */
-const showPictures = urls => urls.length && add(el('div', { className: 'pictures' }, ...urls.map(pictureButton)));
 const picturesIn = blocks => blocks.filter(block => block.type === 'image' && block.source?.type === 'base64').map(({ source }) => `data:${source.media_type};base64,${source.data}`);
 
 input.addEventListener('paste', event => {

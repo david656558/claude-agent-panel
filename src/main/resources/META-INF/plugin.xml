@@ -4,6 +4,14 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
+    <p>1.3.0:</p>
+    <ul>
+      <li>Messages while Claude works, as in the terminal: they wait, and Claude reads them after the current step. Until then you can change or drop them.</li>
+      <li>Change a message you have sent and switch between its versions, or continue from any answer in a new tab.</li>
+      <li>Claude suggests what to say next, and Tab takes it.</li>
+      <li>Thinking and changed files are shown at once.</li>
+      <li>A new logo.</li>
+    </ul>
     <p>1.2.2:</p>
     <ul>
       <li>CPU, GPU and RAM can be left out of the status bar and the block under the chat and still be seen in the hover card and the Usage tab, like the limits.</li>
@@ -19,6 +27,14 @@
       <li>Worktrees: Claude works on a task in a copy of the project with a branch of its own. Create one from a task, see and merge its changes, open it in a new window, delete it.</li>
       <li>A button under the question shows where the chat works and moves it to a worktree with its history.</li>
       <li>Tasks on the schedule can run in a worktree.</li>
+    </ul>
+    <p>1.3.0:</p>
+    <ul>
+      <li>Сообщения, пока Claude работает, как в терминале: они ждут, и Claude прочтёт их после текущего шага. До этого их можно изменить или убрать.</li>
+      <li>Отправленное сообщение можно изменить и переключаться между его версиями, а с любого ответа продолжить чат в новой вкладке.</li>
+      <li>Claude предлагает, что сказать дальше, и Tab это вставляет.</li>
+      <li>Размышления и изменённые файлы видны сразу.</li>
+      <li>Новый логотип.</li>
     </ul>
     <p>1.2.2:</p>
     <ul>

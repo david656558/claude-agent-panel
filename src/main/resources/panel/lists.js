@@ -4,6 +4,8 @@ function dayName(time) {
   return t(time >= today ? 'today' : time >= today - DAY ? 'yesterday' : time >= today - 6 * DAY ? 'lastWeek' : 'earlier');
 }
 const shortTime = time => time >= startOfToday() - DAY ? clock(time) : dateText(time, { day: 'numeric', month: 'short' });
+/** Without the chats that are only an older version of another one, see Versions. */
+const savedChats = () => state.sessions.filter(session => !session.older);
 const folderName = path => path.split(/[\\/]/).pop() || path;
 function drawSessionLists() { drawSessions(); drawWelcomes(); drawTreesInView(); }
 function askToDelete(session) {
@@ -36,20 +38,20 @@ function sessionRow(session) {
 /** `folder` is a path, 'here' for the open project or '' for all. */
 const inFolder = (session, folder) => !folder || (folder === 'here' ? session.here : session.directory === folder);
 function folderItems() {
-  const count = folder => String(state.sessions.filter(session => inFolder(session, folder)).length);
+  const count = folder => String(savedChats().filter(session => inFolder(session, folder)).length);
   // Sessions are sorted by time, so the folders used last come first.
-  const folders = [...new Set(state.sessions.map(session => session.directory))];
+  const folders = [...new Set(savedChats().map(session => session.directory))];
   return [{ value: '', label: t('allFolders'), badge: count('') }, { value: 'here', label: t('thisProject'), badge: count('here') },
     ...folders.map(folder => ({ value: folder, label: folderName(folder), note: folder, badge: count(folder) }))];
 }
 function drawSessions() {
-  if (!['', 'here'].includes(state.folder) && !state.sessions.some(session => session.directory === state.folder)) state.folder = '';
+  if (!['', 'here'].includes(state.folder) && !savedChats().some(session => session.directory === state.folder)) state.folder = '';
   const picked = $('#folder');
   picked.classList.toggle('on', !!state.folder);
   picked.querySelector('span').textContent = state.folder === 'here' ? t('thisProject') : state.folder ? folderName(state.folder) : t('allFolders');
   picked.ariaLabel = `${t('folder')}: ${picked.textContent.trim()}`;
   const query = $('#sessions input').value.toLowerCase();
-  const shown = state.sessions.filter(s => inFolder(s, state.folder) && `${s.title} ${s.directory} ${s.branch || ''}`.toLowerCase().includes(query));
+  const shown = savedChats().filter(s => inFolder(s, state.folder) && `${s.title} ${s.directory} ${s.branch || ''}`.toLowerCase().includes(query));
   redraw($('#sessions .list'), ...(shown.length ? [...groupBy(shown, s => dayName(s.updatedAt))].map(([name, items]) => group(name, items.map(sessionRow))) : [empty(t('noSessions'))]));
 }
 $('#sessions input').addEventListener('input', drawSessions);

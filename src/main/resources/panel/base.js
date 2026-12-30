@@ -6,7 +6,7 @@ const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const input = $('#input'), suggestions = $('#suggestions'), menu = $('#menu');
 const state = {
-  chats: new Map(), active: null, sessions: [], folder: '', deleting: null, tasks: [], editing: null,
+  chats: new Map(), active: null, sessions: [], versions: [], folder: '', deleting: null, tasks: [], editing: null,
   trees: null, tree: null, usage: null, load: [], limits: null, plan: '', limitsAt: 0, limitsFailed: false, period: 'day',
   settings: { showSession: true, showWeek: true, showModels: true, showLoad: true, showCpu: true, showGpu: true, showMemory: true, inPanel: true, warningPercent: 75, criticalPercent: 90, starred: [], knownModels: {} },
 };
@@ -43,6 +43,12 @@ function icon(name) {
 }
 const actionButton = (key, onclick, className = '') => say(el('button', { type: 'button', className: `button ${className}`, onclick }), key);
 const iconButton = (name, title, onclick, className = '') => el('button', { type: 'button', className: `icon-button ${className}`, title, ariaLabel: title, onclick }, icon(name));
+/** An icon button that stays on screen, so its title follows the language. */
+function keyButton(name, key, onclick, className) {
+  const button = iconButton(name, t(key), onclick, className);
+  button.dataset.title = key;
+  return button;
+}
 const empty = (...children) => el('div', { className: 'empty' }, ...children);
 const card = (...children) => el('div', { className: 'card' }, ...children);
 const group = (title, rows, side) => el('div', { className: 'group' }, title ? el('h3', {}, title, side) : null, card(...rows));

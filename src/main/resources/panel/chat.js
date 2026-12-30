@@ -5,13 +5,13 @@ let chat = null;
 function newTab(id) {
   const pane = el('div', { className: 'messages', hidden: true });
   $('#panes').append(pane);
-  const tab = { id, pane, commands: [], models: [], model: 'default', mode: 'default', draft: '', pictures: [], pictureProblem: '', alert: '' };
+  const tab = { id, pane, commands: [], models: [], model: 'default', mode: 'default', draft: '', queue: [], pictures: [], pictureProblem: '', alert: '' };
   state.chats.set(id, tab);
   return tab;
 }
 /** Makes the tab show a new chat or a saved one. */
 function resetTab(tab, { session, title, directory }) {
-  Object.assign(tab, { sessionId: session || null, title: title || '', directory, busy: false, loading: false, alert: '', live: new Map(), tools: new Map(), sent: [], remote: { state: 'off' }, remoteAvailable: true, atBottom: true, scroll: 0 });
+  Object.assign(tab, { sessionId: session || null, title: title || '', directory, busy: false, loading: false, alert: '', live: new Map(), tools: new Map(), sent: [], queue: [], direct: false, opening: null, point: null, suggestion: '', remote: { state: 'off' }, remoteAvailable: true, atBottom: true, scroll: 0 });
   tab.pane.replaceChildren();
 }
 function tabTitle(tab) {
@@ -37,7 +37,7 @@ function activate(tab) {
 }
 /** Everything around the messages of the chat on screen. */
 function drawChat() {
-  drawTabs(); drawPills(); updateSend();
+  drawTabs(); drawPills(); drawQueue(); drawHint(); updateSend();
   const tab = state.active;
   $('#working').hidden = !tab?.busy;
   const title = $('#title');
@@ -93,6 +93,7 @@ function add(node) {
 function setBusy(busy) {
   chat.busy = busy;
   if (!busy) chat.pane.querySelectorAll('.state.run').forEach(mark => { mark.className = 'state'; });
+  chat.pane.querySelectorAll('.idle').forEach(button => { button.disabled = busy || button.classList.contains('end'); });
   drawChat();
 }
 function updateSend() {
@@ -103,12 +104,76 @@ function updateSend() {
   send.querySelector('use').setAttribute('href', stop ? '#i-stop' : '#i-send');
 }
 const showError = (key, ...values) => add(say(el('div', { className: 'error', role: 'alert' }), key, ...values));
-const showUser = text => add(el('div', { className: 'user', innerHTML: withLinks(text, url => `<a href="#" data-link="${url}">${url}</a>`) }));
+
+/** What a chat that starts again in this tab keeps. */
+const choices = tab => ({ model: tab.model, mode: tab.mode });
+const toPlugin = urls => urls.map(url => ({ type: url.slice(5, url.indexOf(';')), data: url.slice(url.indexOf(',') + 1) }));
+const pictureUrls = pictures => pictures.map(({ type, data }) => `data:${type};base64,${data}`);
+/** The page has no randomUUID, as it does not come from a server. */
+const newId = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, digit => (digit ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> digit / 4).toString(16));
+
+/** Shows a message of the user: { id, text, pictures, partial }. */
+function showSaid(said) {
+  const node = el('div', { className: 'said' });
+  Object.assign(node, { said, tab: chat });
+  drawSaid(node);
+  return add(node);
+}
+function drawSaid(node) {
+  const { said, tab } = node, { id, text, pictures, partial } = said;
+  const change = id && !partial ? keyButton('pencil', 'editMessage', () => editSaid(node), 'change idle') : null;
+  if (change) change.disabled = tab.busy;
+  node.replaceChildren(...(pictures.length ? [el('div', { className: 'pictures' }, ...pictures.map(pictureButton))] : []),
+    el('div', { className: 'line' }, change, text ? el('div', { className: 'user', innerHTML: withLinks(text, url => `<a href="#" data-link="${url}">${url}</a>`) }) : null));
+  drawVersions(node);
+}
+/** The way from a message to what it was before the user changed it, and back. */
+function drawVersions(node) {
+  const { said: { id }, tab } = node, group = state.versions.find(group => group.includes(id));
+  node.querySelector('.versions')?.remove();
+  if (!group || node.querySelector('.editor')) return;
+  const at = group.indexOf(id);
+  const button = (key, step, className) => {
+    const other = group[at + step], arrow = keyButton('chevron', key, () => post({ type: 'openVersion', chat: tab.id, message: id, version: other, ...choices(tab) }), `idle ${className} ${other ? '' : 'end'}`);
+    arrow.disabled = tab.busy || !other;
+    return arrow;
+  };
+  node.append(el('div', { className: 'versions' }, button('previousVersion', -1, 'back'), el('span', { className: 'num', textContent: `${at + 1}/${group.length}` }), button('nextVersion', 1, '')));
+}
+/** Turns a message into a field. What is sent from it becomes another version, see ClaudePanel.edit. */
+function editSaid(node) {
+  const { said, tab } = node;
+  const field = el('textarea', { rows: 1, value: said.text, ariaLabel: t('editMessage') });
+  const fit = () => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight}px`; };
+  const cancel = () => { drawSaid(node); node.querySelector('.change').focus(); };
+  const send = () => {
+    const text = field.value.trim();
+    if (tab.busy || editor.inert || (!text && !said.pictures.length)) return;
+    editor.inert = true; // Until the chat starts again or an error comes.
+    post({ type: 'edit', chat: tab.id, message: said.id, id: newId(), text, pictures: toPlugin(said.pictures), ...choices(tab) });
+  };
+  const editor = el('div', { className: 'editor' }, field, say(el('small'), 'editNote'), el('div', { className: 'buttons' }, actionButton('cancel', cancel), actionButton('send', send, 'primary')));
+  field.addEventListener('input', fit);
+  field.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); }
+    else if (event.key === 'Escape') { event.preventDefault(); cancel(); }
+  });
+  node.querySelector('.line').replaceWith(editor);
+  node.querySelector('.versions')?.remove();
+  fit(); field.focus(); field.setSelectionRange(field.value.length, field.value.length);
+}
+/** Ends an answer with a button to go on from here in another tab. */
+function endTurn() {
+  const tab = chat, upTo = tab.point;
+  tab.point = null;
+  if (upTo) add(el('div', { className: 'turn' }, keyButton('branch', 'branchHere', () => post({ type: 'branch', chat: tab.id, upTo, ...choices(tab) }))));
+}
 
 function drawWelcome() {
   if (chat.pane.childElementCount && !chat.pane.querySelector('.welcome')) return;
   const away = awayName(chat.directory);
-  const recent = state.sessions.filter(session => away ? inside(session.directory, chat.directory) : session.here).slice(0, 3);
+  const recent = savedChats().filter(session => away ? inside(session.directory, chat.directory) : session.here).slice(0, 3);
   chat.pane.replaceChildren(el('div', { className: 'welcome' }, icon('logo'), say(el('h2'), 'welcome'), away ? say(el('p'), 'welcomeAway', away) : say(el('p'), 'welcomeNote'),
     recent.length ? group(t('continue'), recent.map(sessionRow)) : null));
 }
@@ -122,8 +187,9 @@ const TOOL_ICONS = { Bash: 'terminal', Read: 'file', Write: 'pencil', Edit: 'pen
 function toolDetail(name, args) {
   return args.file_path || args.notebook_path || args.command || args.pattern || args.query || args.url || args.skill || args.description || '';
 }
+const isChange = (name, args) => args.old_string != null || (name === 'Write' && args.content != null);
 function toolBody(name, args) {
-  if (args.old_string != null || (name === 'Write' && args.content != null)) {
+  if (isChange(name, args)) {
     const pre = el('pre');
     const part = (text, kind, mark) => text && text.split('\n').forEach(line => pre.append(el('span', { className: kind, textContent: `${mark} ${line}` })));
     part(args.old_string, 'del', '-');
@@ -137,14 +203,15 @@ function toolCard(block) {
   const args = block.input || {}, detail = toolDetail(block.name, args), id = chat.id;
   const body = el('div', { className: 'body' }, toolBody(block.name, args));
   if (args.file_path) body.prepend(actionButton('openFile', () => post({ type: 'openFile', path: args.file_path, chat: id })));
-  const details = el('details', {}, el('summary', { title: detail }, icon(TOOL_ICONS[block.name] || 'tool'), el('b', { textContent: block.name }),
+  // As in the terminal, a changed file is shown at once and everything else on demand.
+  const details = el('details', { open: isChange(block.name, args), className: isChange(block.name, args) ? 'change-card' : '' }, el('summary', { title: detail }, icon(TOOL_ICONS[block.name] || 'tool'), el('b', { textContent: block.name }),
     el('span', { className: 'detail', textContent: args.file_path ? detail.split('/').pop() : detail }), el('span', { className: `state ${chat.loading ? '' : 'run'}` })), body);
   chat.tools.set(block.id, details);
   return details;
 }
 function blockNode(block) {
   if (block.type === 'text') { const node = el('div', { className: 'text' }); node.innerHTML = markdown(block.text); return node; }
-  if (block.type === 'thinking') return block.thinking ? el('details', { className: 'thinking' }, el('summary', {}, icon('logo'), say(el('span'), 'thinking')), el('div', { className: 'body', textContent: block.thinking })) : null;
+  if (block.type === 'thinking') return block.thinking ? el('details', { className: 'thinking', open: true }, el('summary', {}, icon('logo'), say(el('span'), 'thinking')), el('div', { className: 'body', textContent: block.thinking.trimEnd() })) : null;
   if (block.type === 'tool_use') return toolCard(block);
   return null;
 }
@@ -156,69 +223,90 @@ function finishTool(block) {
   mark.className = `state ${block.is_error ? 'bad' : 'ok'}`;
   mark.role = 'img'; mark.ariaLabel = t(block.is_error ? 'failed' : 'done');
   mark.replaceChildren(icon(block.is_error ? 'cross' : 'check'));
-  if (text) details.querySelector('.body').append(el('pre', { textContent: text.length > 4000 ? text.slice(0, 4000) + '\n…' : text }));
+  // The change itself says more than that it was made.
+  if (text && (block.is_error || !details.matches('.change-card'))) details.querySelector('.body').append(el('pre', { textContent: text.length > 4000 ? text.slice(0, 4000) + '\n…' : text }));
 }
 
 function onStream(event) {
   if (event.type === 'message_start') {
-    chat.live.clear();
+    chat.live.clear(); chat.opening = null;
     if (!chat.busy) setBusy(true); // Asked from another device.
-  } else if (event.type === 'content_block_start' && event.content_block.type === 'text') {
-    chat.live.set(event.index, { text: '', node: add(el('div', { className: 'text' })), drawing: false });
-  } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+  } else if (event.type === 'content_block_start' && ['text', 'thinking'].includes(event.content_block.type)) {
+    chat.live.set(event.index, { type: event.content_block.type, text: '', node: null, drawing: false });
+  } else if (event.type === 'content_block_delta' && ['text_delta', 'thinking_delta'].includes(event.delta.type)) {
     const live = chat.live.get(event.index), tab = chat;
     if (!live) return;
-    live.text += event.delta.text;
+    live.text += event.delta.text ?? event.delta.thinking;
+    if (!live.text) return; // Some models do not tell what they think.
+    if (!live.node) { live.node = add(blockNode({ type: live.type, [live.type]: live.text })); return; }
     if (live.drawing) return;
     live.drawing = true;
-    requestAnimationFrame(() => { live.drawing = false; if (live.node.isConnected) keepBottom(() => { live.node.innerHTML = markdown(live.text); }, tab); });
+    requestAnimationFrame(() => {
+      live.drawing = false;
+      if (live.node.isConnected) keepBottom(() => { if (live.type === 'text') live.node.innerHTML = markdown(live.text); else live.node.querySelector('.body').textContent = live.text.trimEnd(); }, tab);
+    });
   }
 }
-function onAssistant(blocks) {
-  for (const block of blocks) {
+function onAssistant({ uuid, message: { content } }) {
+  for (const block of typeof content === 'string' ? [{ type: 'text', text: content }] : content) {
     const node = blockNode(block);
     if (!node) continue;
-    const shown = block.type === 'text' && [...chat.live.entries()].find(([, live]) => block.text.startsWith(live.text));
-    if (shown) { chat.live.delete(shown[0]); keepBottom(() => shown[1].node.replaceWith(node)); }
-    else add(node);
+    const shown = [...chat.live.entries()].find(([, live]) => live.node && live.type === block.type && block[block.type].startsWith(live.text));
+    if (!shown) { add(node); continue; }
+    if (block.type === 'thinking') { node.open = shown[1].node.open; node.className = shown[1].node.className; }
+    chat.live.delete(shown[0]);
+    keepBottom(() => shown[1].node.replaceWith(node));
   }
+  chat.point = uuid;
 }
-function onUser(content, showText) {
-  if (typeof content === 'string') { if (showText) showPrompt(content); return; }
-  if (showText) showPictures(picturesIn(content));
-  for (const block of content) {
-    if (block.type === 'tool_result') keepBottom(() => finishTool(block));
-    else if (block.type === 'text' && showText) showPrompt(block.text);
-  }
+function onUser(message, showText) {
+  const { content } = message.message, blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : content;
+  for (const block of blocks) if (block.type === 'tool_result') { keepBottom(() => finishTool(block)); chat.point = message.uuid; }
+  if (!showText) return;
+  const text = blocks.filter(block => block.type === 'text').map(block => visibleText(block.text)).filter(Boolean).join('\n'), pictures = picturesIn(blocks);
+  if (!text && !pictures.length) return;
+  if (!chat.busy && !message.midTurn) endTurn();
+  showSaid({ id: message.uuid, text, pictures, partial: message.partial });
 }
-// Saved prompts also hold notes that Claude Code adds for the model.
-function showPrompt(text) {
+/** Saved prompts also hold notes that Claude Code adds for the model. */
+function visibleText(text) {
+  if (text.startsWith('[Request interrupted by user')) return '';
   const tag = name => text.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1] || '';
   const visible = tag('command-name') ? `${tag('command-name')} ${tag('command-args')}` : text.replace(/<(system-reminder|local-command-[a-z]+|command-[a-z]+|ide_[a-z_]+)>[\s\S]*?<\/\1>/g, '');
-  if (visible.trim()) showUser(visible.trim());
+  return visible.trim();
 }
 /** With remote control on, a prompt can also come from another device. What was typed here is on screen already. */
 function isFromElsewhere(message) {
   if (chat.remote.state === 'off' || message.isSynthetic || message.isMeta) return false;
   const content = message.message.content, text = typeof content === 'string' ? content : content.map(block => block.text || '').join('');
-  const typed = chat.sent.indexOf(text);
+  const typed = chat.sent.findIndex(said => said.id === message.uuid || said.text === text);
   if (typed >= 0) chat.sent.splice(typed, 1);
   return typed < 0;
 }
 function onMessage(message) {
   if (message.parent_tool_use_id) return; // A subagent's own steps: its result arrives with the tool.
   if (message.type === 'stream_event') onStream(message.event);
-  else if (message.type === 'assistant') onAssistant(message.message.content);
-  else if (message.type === 'user') onUser(message.message.content, isFromElsewhere(message));
+  else if (message.type === 'assistant') onAssistant(message);
+  else if (message.type === 'user') onUser(message, isFromElsewhere(message));
   else if (message.type === 'system') onSystem(message);
+  else if (message.type === 'command_lifecycle') onProgress(message);
+  else if (message.type === 'prompt_suggestion') { if (!chat.busy) { chat.suggestion = message.suggestion || ''; drawHint(); } }
   else if (message.type === 'result') {
+    endTurn(); chat.opening = null;
     setBusy(false);
-    if (message.is_error) showError(message.result || (message.errors || []).join('\n') || 'claudeError');
-    alertTab('done');
+    // Stopped by the user.
+    if (message.is_error && !message.terminal_reason?.startsWith('aborted')) showError(message.result || (message.errors || []).join('\n') || 'claudeError');
+    // Otherwise Claude goes on at once with what waits.
+    if (!chat.queue.length) alertTab('done');
   }
 }
 function onSystem(message) {
-  if (message.subtype === 'init') chat.sessionId = message.session_id;
+  if (message.subtype === 'init') {
+    chat.sessionId = message.session_id;
+    // An older claude does not tell when it reads a message, so there it is shown as soon as it is sent.
+    chat.direct = !message.capabilities?.includes('msg_lifecycle_v1');
+    if (chat.direct) { chat.queue.forEach(showSaid); chat.queue = []; drawQueue(); }
+  }
   if (message.subtype === 'commands_changed') { chat.commands = visibleCommands(message.commands); drawSkills(); }
   if (message.subtype === 'bridge_state' && chat.remote.state !== 'off') {
     chat.remote.state = ['ready', 'connected'].includes(message.state) ? 'on' : 'lost';
@@ -226,12 +314,69 @@ function onSystem(message) {
   }
   if ((message.subtype === 'init' || message.subtype === 'status') && message.permissionMode) selectMode(message.permissionMode);
 }
+
+// ---------- Messages that wait while Claude works ----------
+/** Claude reads them when the running tools have finished, or after the answer. Only then do they appear in the chat. */
+function drawQueue() {
+  const tab = state.active, box = $('#queue'), waiting = tab ? tab.queue.filter(item => !item.back) : [];
+  if (box.hidden && !waiting.length) return;
+  keepBottom(() => {
+    box.hidden = !waiting.length;
+    box.replaceChildren(el('div', { className: 'head' }, say(el('span'), 'waiting'), actionButton('sendNow', () => toChat({ type: 'sendWaiting' }))),
+      ...waiting.map(item => el('div', { className: 'item' }, ...item.pictures.map(url => el('img', { src: url, alt: t('picture') })), el('span', { textContent: item.text, title: item.text }),
+        iconButton('pencil', t('takeBack'), () => takeBack([item], true)), iconButton('cross', t('dontSend'), () => takeBack([item], false)))));
+  }, tab);
+}
+/** Claude answers with "cancelled", or with "started" when it was faster. With [edit] the text goes back into the question. */
+function takeBack(items, edit) {
+  for (const item of items) { item.back = edit; toChat({ type: 'takeBack', id: item.id }); }
+  drawQueue(); input.focus();
+}
+/** Puts what was taken back in front of what is typed, as soon as Claude has let go of all of it. */
+function returnTaken(tab) {
+  const taken = tab.queue.filter(item => item.back);
+  if (!taken.length || !taken.every(item => item.free)) return;
+  const onScreen = tab === state.active, text = [...taken.map(item => item.text), onScreen ? input.value : tab.draft].filter(Boolean).join('\n');
+  tab.queue = tab.queue.filter(item => !item.back);
+  tab.pictures = [...taken.flatMap(item => item.pictures).map(url => ({ url, ready: Promise.resolve() })), ...tab.pictures];
+  if (!onScreen) { tab.draft = text; return; }
+  input.value = text; drawPictures(); resize();
+}
+/** Claude is gone and will not read what waits. */
+function returnQueue() {
+  for (const item of chat.queue) item.back = item.free = true;
+  returnTaken(chat); drawQueue();
+}
+function onProgress({ command_uuid: id, state: progress }) {
+  const item = chat.queue.find(item => item.id === id);
+  if (!item) return;
+  if (progress === 'queued') { if (item.now) post({ type: 'sendWaiting', chat: chat.id }); return; }
+  if (progress === 'cancelled' && item.back) item.free = true;
+  else chat.queue = chat.queue.filter(other => other !== item);
+  if (progress === 'started' || progress === 'completed') read(item);
+  returnTaken(chat); drawQueue();
+}
+/** Claude has begun with a message that waited. Those it begins an answer with together it also saves as one. */
+function read({ id, text, pictures }) {
+  if (chat.opening) {
+    const { said } = chat.opening;
+    chat.opening.said = { id, text: [said.text, text].filter(Boolean).join('\n'), pictures: [...said.pictures, ...pictures] };
+    return keepBottom(() => drawSaid(chat.opening));
+  }
+  const node = showSaid({ id, text, pictures });
+  if (chat.busy) return;
+  chat.opening = node; chat.suggestion = '';
+  setBusy(true);
+}
 const visibleCommands = commands => (commands || []).filter(command => !command.name.startsWith('__'));
 
 // ---------- Questions from Claude ----------
 function onTool({ id, request }) {
   const args = request.input || {}, box = el('div', { className: 'ask', id: `ask-${id}` }), buttons = el('div', { className: 'buttons' }), tab = chat;
-  const answer = extra => { post({ type: 'tool', id, chat: tab.id, ...extra }); box.remove(); };
+  // The question shows the same change, so once is enough.
+  box.card = chat.tools.get(request.tool_use_id);
+  if (box.card?.open) box.card.open = false; else box.card = null;
+  const answer = extra => { post({ type: 'tool', id, chat: tab.id, ...extra }); closeAsk(box); };
   const button = (key, onclick, className) => buttons.append(actionButton(key, onclick, className));
   if (request.tool_name === 'AskUserQuestion') {
     const readers = (args.questions || []).map((question, index) => {
@@ -270,6 +415,11 @@ function onTool({ id, request }) {
   add(box);
   box.scrollIntoView({ block: 'nearest' });
   alertTab('ask');
+}
+
+function closeAsk(box) {
+  if (box.card) box.card.open = true;
+  box.remove();
 }
 
 // ---------- Model, permission mode and remote control ----------
@@ -372,24 +522,32 @@ function drawLinks() {
   mirror.innerHTML = linked ? `${withLinks(input.value, url => `<span>${url}</span>`)}\n` : '';
   mirror.scrollTop = input.scrollTop;
 }
-function submit() {
+/** While Claude works, the message waits. With [now] Claude reads it at once. */
+function submit(now = false) {
   const text = input.value.trim(), tab = state.active, urls = tab.pictures.map(picture => picture.url);
-  if (!text && !urls.length) { if (chat.busy) toChat({ type: 'stop' }); return; }
+  if (!text && !urls.length) { if (now ? tab.queue.length : tab.busy) toChat({ type: now ? 'sendWaiting' : 'stop' }); return; }
   // Pasted a moment ago.
-  if (urls.includes('')) { Promise.all(tab.pictures.map(picture => picture.ready)).then(() => { if (tab === state.active) submit(); }); return; }
-  onPrompt({ text, pictures: urls });
-  chat.pane.scrollTop = chat.pane.scrollHeight;
-  toChat({ type: 'send', text, pictures: urls.map(url => ({ type: url.slice(5, url.indexOf(';')), data: url.slice(url.indexOf(',') + 1) })) });
+  if (urls.includes('')) { Promise.all(tab.pictures.map(picture => picture.ready)).then(() => { if (tab === state.active) submit(now); }); return; }
+  const said = { id: newId(), text, pictures: urls };
+  if (tab.busy && !tab.direct) { tab.sent.push(said); tab.queue.push({ ...said, now }); drawQueue(); }
+  else onPrompt(said);
+  tab.pane.scrollTop = tab.pane.scrollHeight;
+  toChat({ type: 'send', id: said.id, text, pictures: toPlugin(urls) });
   tab.pictures = []; tab.pictureProblem = ''; drawPictures();
   input.value = ''; hideSuggestions(); resize();
 }
 /** A prompt on its way to Claude, typed here or taken from a scheduled task. */
-function onPrompt({ text, pictures = [] }) {
-  if (!chat.title) chat.title = text.split('\n')[0].slice(0, 80) || t('picture');
-  chat.sent.push(text);
-  showPictures(pictures);
-  if (text) showUser(text);
+function onPrompt(said) {
+  if (!chat.title) chat.title = said.text.split('\n')[0].slice(0, 80) || t('picture');
+  chat.sent.push(said);
+  chat.suggestion = '';
+  showSaid(said);
   setBusy(true);
+}
+/** What Claude expects the user to say next stands in the empty field, and Tab takes it. */
+function drawHint() {
+  const suggestion = state.active?.suggestion;
+  input.placeholder = suggestion ? t('suggestion', suggestion) : t('ask');
 }
 input.addEventListener('input', () => { resize(); suggest(); });
 input.addEventListener('blur', hideSuggestions);
@@ -406,13 +564,20 @@ input.addEventListener('keydown', event => {
     event.preventDefault();
     if (event.key === 'ArrowDown') movePick(1); else if (event.key === 'ArrowUp') movePick(-1);
     else if (event.key === 'Escape') hideSuggestions(); else pick(picked);
-  } else if (event.key === 'Enter') { event.preventDefault(); submit(); }
-  else if (event.key === 'Escape' && chat.busy) toChat({ type: 'stop' });
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    // Only the button stops Claude, not one Enter too many.
+    if (input.value.trim() || chat.pictures.length) submit();
+  } else if (event.key === 'Escape' && chat.busy) toChat({ type: 'stop' });
+  else if (event.key === 'Tab' && !event.shiftKey && !input.value && chat.suggestion) { event.preventDefault(); input.value = chat.suggestion; resize(); }
+  else if (event.key === 'ArrowUp' && chat.queue.length && input.selectionStart === input.selectionEnd && !input.value.slice(0, input.selectionStart).includes('\n')) { event.preventDefault(); takeBack(chat.queue, true); }
 });
 $('#composer').addEventListener('submit', event => { event.preventDefault(); submit(); });
 $('#new').addEventListener('click', () => { post({ type: 'newChat' }); showView('chat'); });
 document.addEventListener('click', event => {
-  const link = event.target.closest('[data-link]'), copy = event.target.closest('[data-copy]');
+  const link = event.target.closest('[data-link]'), copy = event.target.closest('[data-copy]'), step = event.target.closest('.messages summary')?.parentElement;
+  // Shows which step was opened last, as others may be open too. The click has not changed `open` yet.
+  if (step) { step.closest('.messages').querySelector('.active')?.classList.remove('active'); step.classList.toggle('active', !step.open); }
   if (link) { event.preventDefault(); const url = link.dataset.link; toChat(/^https?:/.test(url) ? { type: 'openLink', url } : { type: 'openFile', path: url.replace(/(#L\d+.*|:\d+.*)$/, '') }); }
   if (copy) { post({ type: 'copy', text: copy.previousElementSibling.textContent }); say(copy, 'copied'); setTimeout(() => say(copy, 'copy'), 1500); }
 });

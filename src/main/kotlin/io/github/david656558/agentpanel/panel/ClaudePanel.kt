@@ -26,6 +26,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.util.concurrency.AppExecutorUtil
 import io.github.david656558.agentpanel.cli.ClaudeNotFoundException
 import io.github.david656558.agentpanel.cli.Picture
+import io.github.david656558.agentpanel.cli.Prompt
 import io.github.david656558.agentpanel.cli.SessionInfo
 import io.github.david656558.agentpanel.cli.SessionStore
 import io.github.david656558.agentpanel.cli.json
@@ -49,6 +50,7 @@ import java.awt.datatransfer.StringSelection
 import java.io.IOException
 import java.nio.file.Path
 import java.util.Collections
+import java.util.UUID
 import javax.swing.JComponent
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -59,6 +61,7 @@ import kotlin.io.path.readText
 class ClaudePanel(override val project: Project) : ChatHost, Disposable {
     private val executor = AppExecutorUtil.createBoundedApplicationPoolExecutor("Claude panel", 1)
     private val store = SessionStore()
+    private val versions get() = Versions.getInstance()
     override val projectDirectory: Path =
         Path.of(project.guessProjectDir()?.path ?: project.basePath ?: System.getProperty("user.home"))
 
@@ -185,10 +188,14 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
             "moveChat" -> move(chat ?: return, Place.of(Path.of(message.string("path") ?: return)), message)
             "closeChat" -> close(chat ?: return)
             "send" -> {
-                // Claude reads files from disk, so it must see what is typed in the editor.
-                ApplicationManager.getApplication().invokeAndWait { FileDocumentManager.getInstance().saveAllDocuments() }
-                chat?.send(message.string("text").orEmpty(), Picture.fromPage(message.get("pictures") as? JsonArray))
+                saveDocuments()
+                chat?.send(Prompt.fromPage(message))
             }
+            "takeBack" -> chat?.takeBack(message.string("id") ?: return)
+            "sendWaiting" -> chat?.sendWaiting()
+            "edit" -> edit(chat ?: return, message)
+            "openVersion" -> openVersion(chat ?: return, message)
+            "branch" -> branch(chat ?: return, message)
             "pastePictures" -> pastePictures(chat ?: return, message.string("text").orEmpty())
             "stop" -> chat?.interrupt()
             "setModel" -> {
@@ -230,6 +237,9 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         }
     }
 
+    /** Claude reads files from disk, so it must see what is typed in the editor. */
+    private fun saveDocuments() = ApplicationManager.getApplication().invokeAndWait { FileDocumentManager.getInstance().saveAllDocuments() }
+
     /** The page has found no picture in the clipboard. When there is none for the plugin either, [text] is pasted. */
     private fun pastePictures(chat: Chat, text: String) = onEdt {
         val copied = CopyPasteManager.getInstance().contents
@@ -252,22 +262,70 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         if (path != null && !path.isDirectory()) return showError(text("folderGone", path))
         val chat = chatForUse() ?: return
         val assignment = message.assignment()
-        if (assignment.prompt.isEmpty() && chat.running && (path == null || path == chat.directory)) chat.show()
+        if (assignment.prompt.isEmpty && chat.running && (path == null || path == chat.directory)) chat.show()
         else chat.start(place = Place.of(path ?: projectDirectory), assignment = assignment)
         message.string("draft")?.let(::insertText)
     }
 
     /** What the form for a worktree asks for; without a task a chat still gets the picked model and mode. */
-    private fun JsonObject.assignment() = Assignment(string("prompt").orEmpty().trim(), string("model").orEmpty(), string("mode").orEmpty())
+    private fun JsonObject.assignment(prompt: Prompt = Prompt(string("prompt").orEmpty().trim())) =
+        Assignment(prompt, string("model").orEmpty(), string("mode").orEmpty())
 
     /**
      * Goes on with [chat] in another folder of the repository. Claude always takes a chat back to the worktree where it
      * was, so only from the main folder can the chat itself move on; from elsewhere a copy does.
      */
     private fun move(chat: Chat, place: Place, message: JsonObject) {
-        val saved = chat.sessionId?.takeUnless { chat.blank }?.let { id -> store.list().find { it.id == id } }
-        val fork = saved != null && (place.worktree == null || Place.managed(chat.directory) != null || !chat.directory.startsWith(place.from))
-        chat.start(saved, place = place, fork = fork, assignment = message.assignment())
+        val saved = originOf(chat)
+        val fork = saved != null && (chat.origin != null || place.worktree == null || Place.managed(chat.directory) != null || !chat.directory.startsWith(place.from))
+        chat.start(saved?.session, place = place, fork = fork, upTo = saved?.upTo, assignment = message.assignment())
+    }
+
+    /** Where the messages of [chat] are saved; null when nothing has been said in it. */
+    private fun originOf(chat: Chat): Origin? =
+        chat.origin ?: chat.sessionId?.takeUnless { chat.blank }?.let { id -> store.list().find { it.id == id } }?.let { Origin(it) }
+
+    /**
+     * Says a message again in other words. The chat goes on in a copy that ends before this message, so the old message
+     * and everything after it stay as another version. The files of the project stay as they are.
+     */
+    private fun edit(chat: Chat, message: JsonObject) {
+        val old = message.string("message") ?: return
+        val prompt = Prompt.fromPage(message)
+        val saved = originOf(chat)
+        val before = saved?.let { Transcript.before(it.session.file, old) } ?: return chat.showError(text("notSaved"))
+        if (prompt.isEmpty) return
+        saveDocuments()
+        val copy = UUID.randomUUID().toString()
+        versions.add(Version(old, saved.session.id), Version(prompt.id, copy), store.list().mapTo(HashSet()) { it.id })
+        // Before the first message there is nothing to copy.
+        chat.start(
+            saved.session.takeIf { before.message != null }, place = Place.of(chat.directory), fork = before.message != null,
+            upTo = before.message, newId = copy, remote = chat.remote, assignment = message.assignment(prompt),
+        )
+        postSessions()
+    }
+
+    /** Goes to the chat with another version of a message. */
+    private fun openVersion(chat: Chat, message: JsonObject) {
+        val other = message.string("version") ?: return
+        val session = versions.sessionOf(other)
+        val saved = store.list().find { it.id == session } ?: return chat.showError(text("versionGone"))
+        val open = openChats().find { it !== chat && it.sessionId == saved.id }
+        if (open != null) return open.show()
+        val place = placeOf(saved) ?: return chat.showError(text("folderGone", saved.directory))
+        originOf(chat)?.let { versions.leave(Version(message.string("message").orEmpty(), it.session.id)) }
+        chat.start(saved, place = place, focus = other, remote = chat.remote, assignment = message.assignment())
+    }
+
+    /** Opens a copy of [chat] in a new tab. It ends with the message `upTo`, and the chat itself stays as it is. */
+    private fun branch(chat: Chat, message: JsonObject) {
+        val saved = originOf(chat) ?: return chat.showError(text("notSaved"))
+        val title = saved.session.title
+        chatForUse()?.start(
+            saved.session, place = Place.of(chat.directory), fork = true, upTo = message.string("upTo"),
+            name = if (title.endsWith(text("branchTitle", ""))) title else text("branchTitle", title), assignment = message.assignment(),
+        )
     }
 
     private inner class WorktreeHost : WorktreePart.Host {
@@ -314,11 +372,17 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
 
     private fun open(info: SessionInfo) {
         val open = openChats().find { it.sessionId == info.id }
-        if (open != null) open.show()
-        else if (Path.of(info.directory).isDirectory()) chatForUse()?.start(info)
+        if (open != null) return open.show()
+        val place = placeOf(info) ?: return showError(text("folderGone", info.directory))
+        chatForUse()?.start(info, place = place)
+    }
+
+    /** Where a saved chat goes on; null when its folder is gone. */
+    private fun placeOf(info: SessionInfo): Place? {
+        val directory = Path.of(info.directory)
+        if (directory.isDirectory()) return Place.of(directory)
         // The chats of a deleted worktree go on in the project.
-        else if (Place.managed(Path.of(info.directory))?.first?.let(projectDirectory::startsWith) == true) chatForUse()?.start(info, place = Place.of(projectDirectory))
-        else showError(text("folderGone", info.directory))
+        return if (Place.managed(directory)?.first?.let(projectDirectory::startsWith) == true) Place.of(projectDirectory) else null
     }
 
     private fun openInTerminal(info: SessionInfo) {
@@ -353,28 +417,37 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
 
     private fun postSessions() {
         val sessions = JsonArray()
-        store.list().forEach {
+        val saved = store.list()
+        val older = versions.older(saved.associate { it.id to it.updatedAt })
+        saved.forEach {
             sessions.add(json {
                 addProperty("id", it.id)
                 addProperty("title", it.title)
                 addProperty("directory", it.directory)
                 addProperty("branch", it.gitBranch)
                 addProperty("updatedAt", it.updatedAt.toEpochMilli())
+                addProperty("older", it.id in older)
                 addProperty("here", Path.of(it.directory).let { folder -> folder.startsWith(projectDirectory) || worktrees.folders.any(folder::startsWith) })
             })
         }
         bridge.post("sessions", sessions)
+        // A chat that has just been copied is not saved yet.
+        val known = saved.mapTo(HashSet()) { it.id } + openChats().mapNotNull { it.sessionId }
+        bridge.post("versions", JsonArray().apply {
+            for (group in versions.among(known)) add(JsonArray().apply { group.forEach(::add) })
+        })
     }
 
     /** Every chat knows its own cost, so the one on screen is asked first. */
     private fun postUsage() {
         val chat = active?.takeIf { it.running } ?: openChats().find { it.running } ?: return
+        val asked = chat.pid
         chat.usage()?.whenComplete { usage, error ->
             if (error == null) {
                 UsageService.getInstance().update(usage)
                 bridge.post("usage", usage.apply { remove("rate_limits") })
-            } else if (chat.running) {
-                // A chat that has just been closed does not answer, which says nothing about the connection.
+            } else if (chat.pid == asked) {
+                // A chat that has just been closed or started again does not answer, which says nothing about the connection.
                 UsageService.getInstance().fail(error)
             }
         }

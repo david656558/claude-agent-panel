@@ -11,6 +11,7 @@ import com.intellij.openapi.util.Disposer
 import io.github.david656558.agentpanel.cli.ClaudeNotFoundException
 import io.github.david656558.agentpanel.cli.ClaudeSession
 import io.github.david656558.agentpanel.cli.Picture
+import io.github.david656558.agentpanel.cli.Prompt
 import io.github.david656558.agentpanel.cli.SessionInfo
 import io.github.david656558.agentpanel.cli.json
 import io.github.david656558.agentpanel.cli.string
@@ -22,10 +23,14 @@ import io.github.david656558.agentpanel.settings.ClaudeSettings
 import io.github.david656558.agentpanel.settings.DEFAULT_MODEL
 import io.github.david656558.agentpanel.worktree.Place
 import java.nio.file.Path
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 /** What Claude gets to do as soon as its chat has started, if anything. Without a model or a mode those from the settings apply. */
-data class Assignment(val prompt: String, val model: String = "", val permissionMode: String = "")
+data class Assignment(val prompt: Prompt, val model: String = "", val permissionMode: String = "")
+
+/** The messages of a saved chat up to the one with the id [upTo], or all of them. */
+data class Origin(val session: SessionInfo, val upTo: String? = null)
 
 /** What a chat needs from the panel around it. */
 interface ChatHost {
@@ -59,6 +64,14 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
     var directory: Path = host.projectDirectory
         private set
 
+    /** What this chat is a copy of, until something is said in it: only then does Claude save the copy. */
+    var origin: Origin? = null
+        private set
+
+    /** Whether the chat can be continued on claude.ai. */
+    var remote = false
+        private set
+
     /** Nothing has been said yet, so the tab can be used for another chat. */
     var blank = true
         private set
@@ -77,8 +90,9 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
     private var disposed = false
 
     /**
-     * Starts a new chat in this tab, or continues [resume] or a copy of it ([fork]). With [show] the page also switches
-     * to the tab. Claude works in [place] and gets the [assignment] at once.
+     * Starts a new chat in this tab, or continues [resume] or a copy of it ([fork]), which can end with the message [upTo].
+     * A new chat and a copy can be given an id and a name. With [show] the page also switches to the tab, and then to the
+     * message [focus]. Claude works in [place] and gets the [assignment] at once.
      */
     fun start(
         resume: SessionInfo? = null,
@@ -86,23 +100,37 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
         show: Boolean = true,
         place: Place = resume?.let { Place.of(Path.of(it.directory)) } ?: Place.of(host.projectDirectory),
         fork: Boolean = false,
-        assignment: Assignment? = scheduled?.let { Assignment(it.prompt, it.model, it.permissionMode) },
+        upTo: String? = null,
+        newId: String? = if (fork) UUID.randomUUID().toString() else null,
+        name: String? = null,
+        focus: String? = null,
+        remote: Boolean = false,
+        assignment: Assignment? = scheduled?.let { Assignment(Prompt(it.prompt), it.model, it.permissionMode) },
     ) {
         // Two processes must not write to the same chat.
         if (resume != null && resume.id == sessionId) stop() else stopSession()
-        sessionId = resume?.id.takeUnless { fork }
+        sessionId = newId ?: resume?.id
+        origin = resume?.takeIf { fork }?.let { Origin(it, upTo) }
         directory = place.directory
-        blank = resume == null && assignment?.prompt.isNullOrEmpty()
+        val prompt = assignment?.prompt?.takeUnless { it.isEmpty }
+        blank = resume == null && prompt == null
+        this.remote = false
         task = scheduled
         taskInTab = scheduled?.id
         val current = ++generation
         post("chat", json {
             addProperty("id", id)
             addProperty("session", sessionId)
-            addProperty("title", resume?.title ?: scheduled?.title)
+            addProperty("title", name ?: resume?.title ?: scheduled?.title)
             addProperty("directory", directory.toString())
             addProperty("show", show)
-            if (resume != null) add("history", Transcript.load(resume.file))
+            addProperty("focus", focus)
+            if (resume != null) add("history", Transcript.load(resume.file, upTo))
+        })
+        if (prompt != null) post("prompt", json {
+            addProperty("id", prompt.id)
+            addProperty("text", prompt.text)
+            add("pictures", toPage(prompt.pictures))
         })
 
         fun ifCurrent(action: () -> Unit) = host.execute { if (current == generation && !disposed) action() }
@@ -115,6 +143,10 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
             worktree = place.worktree,
             base = place.base,
             fork = fork,
+            upTo = upTo,
+            sessionId = newId,
+            name = name,
+            showThinking = true,
         )
         val listener = object : ClaudeSession.Listener {
             override fun onMessage(message: JsonObject) = ifCurrent { receive(message) }
@@ -133,19 +165,16 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
         }
         session = started
         Disposer.register(this, started)
-        started.initialize().whenComplete { info, error ->
+        started.initialize(suggestions = true).whenComplete { info, error ->
             ifCurrent {
                 if (error == null) {
                     val known = rememberModels(info, model, started)
                     post("info", info.apply { addProperty("selectedModel", known) })
                     host.usageChanged()
                     host.started(this)
-                    if (settings.remoteControl && info.get("remote_control_available")?.asBoolean == true) setRemote(true)
+                    if ((settings.remoteControl || remote) && info.get("remote_control_available")?.asBoolean == true) setRemote(true)
                 } else LOG.warn("claude did not initialize", error)
-                if (!assignment?.prompt.isNullOrEmpty()) {
-                    post("prompt", json { addProperty("text", assignment.prompt) })
-                    sendPrompt(assignment.prompt)
-                }
+                if (prompt != null) sendPrompt(prompt)
             }
         }
     }
@@ -185,17 +214,23 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
         return DEFAULT_MODEL
     }
 
-    fun send(prompt: String, pictures: List<Picture>) {
-        if (prompt.isBlank() && pictures.isEmpty()) return
+    /** While Claude works, the prompt waits, see [ClaudeSession.sendPrompt]. */
+    fun send(prompt: Prompt) {
+        if (prompt.isEmpty) return
         taskInTab = null
-        sendPrompt(prompt, pictures)
+        sendPrompt(prompt)
     }
 
-    private fun sendPrompt(prompt: String, pictures: List<Picture> = emptyList()) {
+    private fun sendPrompt(prompt: Prompt) {
         val active = session ?: return showError(text("claudeNotRunning"), ended = true)
         blank = false
-        active.sendPrompt(prompt, pictures)
+        active.sendPrompt(prompt)
     }
+
+    /** The page learns from Claude's own messages whether this came in time. */
+    fun takeBack(promptId: String) = session?.takeBack(promptId).reportFailure()
+
+    fun sendWaiting() = session?.sendWaiting().reportFailure()
 
     /** Whether this tab only holds the result of an earlier run of the task with [id]. */
     fun isFinishedRunOf(id: String) = taskInTab == id && task == null
@@ -213,12 +248,15 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
     /** Lets the user go on with this chat on claude.ai and in the Claude app. */
     fun setRemote(on: Boolean) {
         val active = session ?: return showError(text("claudeNotRunning"))
+        remote = on
         postRemote(if (on) "connecting" else "off")
         active.remoteControl(on).whenComplete { answer, error ->
             host.execute {
                 if (active !== session) return@execute
-                if (error != null) postRemote("off", error = error.message ?: text("claudeRefused"))
-                else if (on) postRemote("on", url = answer.string("session_url"))
+                if (error != null) {
+                    remote = false
+                    postRemote("off", error = error.message ?: text("claudeRefused"))
+                } else if (on) postRemote("on", url = answer.string("session_url"))
             }
         }
     }
@@ -251,7 +289,10 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
             }
             else -> {
                 post("message", message)
-                if (message.string("subtype") == "init") sessionId = message.string("session_id")
+                if (message.string("subtype") == "init") {
+                    sessionId = message.string("session_id")
+                    origin = null
+                }
                 // Something may also have been said from another device.
                 if (message.string("type") == "assistant") blank = false
                 (message.get("tool_use_result") as? JsonObject)?.string("filePath")?.let { host.fileChanged(directory.resolve(it)) }
@@ -285,12 +326,14 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
     }
 
     /** Puts pictures from the clipboard into the draft of this chat. */
-    fun addPictures(pictures: List<Picture>) = post("pictures", JsonArray().apply {
+    fun addPictures(pictures: List<Picture>) = post("pictures", toPage(pictures))
+
+    private fun toPage(pictures: List<Picture>) = JsonArray().apply {
         for (picture in pictures) add(json {
             addProperty("type", picture.type)
             addProperty("data", picture.data)
         })
-    })
+    }
 
     fun showPictureProblem(message: String) = post("pictureProblem", json { addProperty("text", message) })
 

@@ -1,12 +1,15 @@
 package io.github.david656558.agentpanel
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import io.github.david656558.agentpanel.cli.Picture
 import io.github.david656558.agentpanel.cli.SessionStore
 import io.github.david656558.agentpanel.cli.string
 import io.github.david656558.agentpanel.i18n.text
+import io.github.david656558.agentpanel.panel.Point
 import io.github.david656558.agentpanel.panel.Transcript
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -114,6 +117,56 @@ class SavedSessionsTest {
         sessions.resolve("3.json").writeText("""{"pid":${ProcessHandle.current().pid()},"sessionId":"a"}""")
         assertEquals(true, store.isOpen("a"))
         assertEquals(false, store.isOpen("b"))
+    }
+
+    private fun assistant(id: String, parent: String, text: String) =
+        """{"type":"assistant","uuid":"$id","parentUuid":"$parent","message":{"content":[{"type":"text","text":"$text"}]}}"""
+
+    /** What the user says while Claude works. The row has an id of its own next to that of the message. */
+    private fun waiting(id: String, parent: String, message: String, text: String, extra: String = "") =
+        """{"type":"attachment","uuid":"$id","parentUuid":"$parent","attachment":{"type":"queued_command","commandMode":"prompt","source_uuid":"$message","prompt":"$text"$extra}}"""
+
+    private fun texts(history: JsonArray) = history.map {
+        val content = it.asJsonObject.getAsJsonObject("message").get("content")
+        if (content is JsonArray) content.joinToString { block -> block.asJsonObject.string("text").orEmpty() } else content.asString
+    }
+
+    private fun longChat() = session(
+        "a",
+        user("1", null, "first"),
+        """{"type":"attachment","uuid":"note","parentUuid":"1","attachment":{"type":"date"}}""",
+        assistant("2", "note", "one"),
+        waiting("3", "2", "said", "and this"),
+        waiting("4", "3", "peer", "from another agent", ""","isMeta":true"""),
+        assistant("5", "4", "two"),
+        """{"type":"system","uuid":"6","parentUuid":null,"logicalParentUuid":"5","subtype":"compact_boundary"}""",
+        user("7", "6", "caveat", ""","isMeta":true"""),
+        user("8", "7", "second"),
+        assistant("9", "8", "three"),
+    )
+
+    @Test
+    fun `history has what was said while Claude worked`() {
+        val history = Transcript.load(longChat())
+        assertEquals(listOf("first", "one", "and this", "two", "second", "three"), texts(history))
+        val said = history[2].asJsonObject
+        assertEquals("the id under which it was sent", "said", said.string("uuid"))
+        assertEquals("true", said.string("midTurn"))
+    }
+
+    @Test
+    fun `a copy ends with the message it was asked for`() {
+        assertEquals(listOf("first", "one", "and this"), texts(Transcript.load(longChat(), upTo = "3")))
+    }
+
+    @Test
+    fun `a changed message goes back to what came before it`() {
+        val file = longChat()
+        assertEquals("nothing", Point(null), Transcript.before(file, "1"))
+        assertEquals("the answer it interrupted", Point("2"), Transcript.before(file, "said"))
+        assertEquals("the last message before the summary", Point("5"), Transcript.before(file, "8"))
+        assertNull("not a message of the user", Transcript.before(file, "2"))
+        assertNull(Transcript.before(file, "unknown"))
     }
 
     @Test

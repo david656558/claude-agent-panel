@@ -50,9 +50,10 @@ class PanelBridge(parent: Disposable, private val onMessage: (JsonObject) -> Uni
         }
         ApplicationManager.getApplication().messageBus.connect(this)
             .subscribe(LafManagerListener.TOPIC, LafManagerListener { post("theme", theme()) })
-        // Without an action of its own here the IDE uses Shift+Enter for one from the keymap, and the page never sees the key.
-        DumbAwareAction.create { post("newLine", JsonObject()) }
-            .registerCustomShortcutSet(CustomShortcutSet(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, InputEvent.SHIFT_DOWN_MASK)), component, this)
+        // Without actions of its own here the IDE uses these keys for some from the keymap, and the page never sees them.
+        for ((type, modifiers) in mapOf("newLine" to InputEvent.SHIFT_DOWN_MASK, "sendNow" to InputEvent.CTRL_DOWN_MASK))
+            DumbAwareAction.create { post(type, JsonObject()) }
+                .registerCustomShortcutSet(CustomShortcutSet(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, modifiers)), component, this)
         browser.loadHTML(page())
     }
 

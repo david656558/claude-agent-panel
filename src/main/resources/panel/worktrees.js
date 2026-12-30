@@ -12,7 +12,7 @@ function awayName(directory) {
 const mainTree = () => trees().find(tree => tree.main);
 const treeName = tree => tree.here ? t('thisProject') : tree.main ? t('mainFolder') : tree.name;
 const tabsIn = tree => [...state.chats.values()].filter(tab => treeOf(tab.directory) === tree);
-const sessionsIn = tree => state.sessions.filter(session => treeOf(session.directory) === tree);
+const sessionsIn = tree => savedChats().filter(session => treeOf(session.directory) === tree);
 const branchName = tree => tree.branch || t('noBranch');
 
 /** What Claude does in a worktree now, or the last chat there. */

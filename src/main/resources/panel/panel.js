@@ -43,11 +43,14 @@ const handlers = {
     chat = tab;
     resetTab(tab, data);
     tab.loading = true;
-    for (const row of data.history || []) row.type === 'assistant' ? onAssistant(Array.isArray(row.message.content) ? row.message.content : [{ type: 'text', text: row.message.content }]) : onUser(row.message.content, true);
+    for (const row of data.history || []) row.type === 'assistant' ? onAssistant(row) : onUser(row, true);
+    endTurn();
     tab.loading = false;
     if (!tab.pane.children.length) drawWelcome();
     if (data.show || !state.active) activate(tab); else drawChat();
     tab.pane.scrollTop = tab.pane.scrollHeight;
+    const focus = data.focus && [...tab.pane.children].find(node => node.said?.id === data.focus);
+    if (focus) { focus.scrollIntoView({ block: 'center' }); focus.querySelector('.versions button:enabled')?.focus(); }
     // The form for a new worktree has done its work.
     if (data.show && state.tree?.creating) { if (state.tree.draft && input.value === state.tree.draft) { input.value = ''; resize(); } state.tree = null; showView('chat'); }
   },
@@ -68,9 +71,9 @@ const handlers = {
     drawSkills();
   },
   message: onMessage,
-  prompt: onPrompt,
+  prompt: ({ pictures, ...said }) => onPrompt({ ...said, pictures: pictureUrls(pictures) }),
   tool: onTool,
-  toolCancelled({ id }) { document.getElementById(`ask-${id}`)?.remove(); },
+  toolCancelled({ id }) { const box = document.getElementById(`ask-${id}`); if (box) closeAsk(box); },
   remote(remote) { chat.remote = remote; drawRemote(); },
   pictures(pictures) {
     addPictures(pictures.map(({ type, data }) => new Blob([Uint8Array.from(atob(data), char => char.charCodeAt(0))], { type })), chat);
@@ -78,6 +81,10 @@ const handlers = {
   pictureProblem({ text }) { chat.pictureProblem = text; drawPictures(chat); },
   load: showLoad,
   sessions(list) { state.sessions = list; drawSessionLists(); drawChat(); },
+  versions(groups) {
+    if (JSON.stringify(groups) === JSON.stringify(state.versions)) return;
+    state.versions = groups; $$('.said').forEach(drawVersions);
+  },
   worktrees(found) { state.trees = found; drawChat(); drawWelcomes(); drawTreesInView(); if (!$('#schedule').hidden && !state.editing) drawSchedule(); },
   worktreeProblem({ path, text }) {
     const view = state.tree;
@@ -96,14 +103,20 @@ const handlers = {
   files({ query, paths }) { const word = currentWord(); if (word === null || word[0] !== '@' || word.slice(1).toLowerCase() !== query) return; showSuggestions(paths.map(path => ({ value: `@${path} `, label: path }))); },
   /** The IDE has taken Shift+Enter, see PanelBridge. */
   newLine() { if (document.activeElement.matches('textarea')) document.execCommand('insertText', false, '\n'); },
+  /** Ctrl+Enter, taken in the same way. */
+  sendNow() { if (document.activeElement === input) submit(true); },
   insert({ text }) { showView('chat'); input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end'); resize(); },
   settings(settings) {
     state.settings = settings;
     if (settings.currentLanguage === language) { drawDock(); drawUsage(); drawSkills(); if (!menuOwner) drawSettings(); }
     else { language = settings.currentLanguage; drawEverything(); }
   },
-  error({ text, ended }) { if (ended) setBusy(false); if (chat === state.active) showView('chat'); showError(text); alertTab('done'); },
-  exit({ text }) { setBusy(false); showError('claudeExited', text); alertTab('done'); },
+  error({ text, ended }) {
+    if (ended) { setBusy(false); returnQueue(); }
+    chat?.pane.querySelectorAll('.editor').forEach(editor => { editor.inert = false; });
+    if (chat === state.active) showView('chat'); showError(text); alertTab('done');
+  },
+  exit({ text }) { setBusy(false); returnQueue(); showError('claudeExited', text); alertTab('done'); },
 };
 window.receive = ({ type, data, chat: id }) => {
   if (id) chat = state.chats.get(id);
