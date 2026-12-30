@@ -59,6 +59,9 @@ class ClaudeSettings : SimplePersistentStateComponent<ClaudeSettings.Values>(Val
         var permissionMode by string("default")
         var terminalCommand by string(DEFAULT_COMMAND)
 
+        /** The button of the terminal is at the right end of its title and not next to the tabs. */
+        var terminalButtonRight by property(false)
+
         /** Turn on remote control in every new chat. */
         var remoteControl by property(false)
         var starredSkills by list<String>()

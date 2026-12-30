@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- The Claude button of the terminal is now next to the tabs, after the + button, and looks like it. In the settings you can move it to the right, where it has a caption.
+- Every step you open stays marked, and the last one stands out. The mark used to disappear from a step when you opened another.
+
 ## 1.3.0
 
 - Messages while Claude works, as in the terminal. They wait above the question, and Claude reads them after the current step. Until then you can change them (↑ takes all of them back) or drop them. “Send now” or Ctrl+Enter makes Claude read them at once.

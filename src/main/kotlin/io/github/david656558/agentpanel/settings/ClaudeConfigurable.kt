@@ -91,6 +91,12 @@ class ClaudeConfigurable : BoundConfigurable("Claude Agent Panel") {
             row { checkBox(localized("underChat")).bindSelected(values::inPanel) }
         }
         group(localized("terminal")) {
+            buttonsGroup {
+                row(localized("terminalButton") + ":") {
+                    radioButton(localized("onLeft"), false)
+                    radioButton(localized("onRight"), true)
+                }.rowComment(localized("terminalButtonNote"))
+            }.bind(values::terminalButtonRight)
             row(localized("terminalCommand") + ":") {
                 textField().columns(28).bindText({ values.terminalCommand ?: DEFAULT_COMMAND }, { values.terminalCommand = it.trim().ifEmpty { DEFAULT_COMMAND } })
                     .comment(localized("terminalNote"))

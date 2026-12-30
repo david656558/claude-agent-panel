@@ -17,7 +17,7 @@ object PanelSettings {
         Values::showSession, Values::showWeek, Values::showModels,
         Values::showLoad, Values::showCpu, Values::showGpu, Values::showMemory,
         Values::inStatusBar, Values::statusBarIcon, Values::statusBarCaptions, Values::lines, Values::inPanel,
-        Values::remoteControl,
+        Values::remoteControl, Values::terminalButtonRight,
     ).associateBy { it.name }
     private val numbers: Map<String, KMutableProperty1<Values, Int>> =
         listOf(Values::refreshMinutes, Values::warningPercent, Values::criticalPercent).associateBy { it.name }

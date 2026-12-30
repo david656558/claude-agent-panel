@@ -4,6 +4,7 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
+    <p>1.3.1: the Claude button of the terminal is now next to the tabs. In the settings you can move it to the right. Every step you open in the chat stays marked, and the last one stands out.</p>
     <p>1.3.0:</p>
     <ul>
       <li>Messages while Claude works, as in the terminal: they wait, and Claude reads them after the current step. Until then you can change or drop them.</li>
@@ -28,6 +29,7 @@
       <li>A button under the question shows where the chat works and moves it to a worktree with its history.</li>
       <li>Tasks on the schedule can run in a worktree.</li>
     </ul>
+    <p>1.3.1: кнопка Claude в терминале теперь рядом с вкладками. В настройках её можно перенести вправо. Каждый открытый в чате шаг остаётся отмеченным, а последний выделен ярче.</p>
     <p>1.3.0:</p>
     <ul>
       <li>Сообщения, пока Claude работает, как в терминале: они ждут, и Claude прочтёт их после текущего шага. До этого их можно изменить или убрать.</li>
@@ -84,12 +86,20 @@
               topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"/>
   </projectListeners>
 
+  <applicationListeners>
+    <listener class="io.github.david656558.agentpanel.terminal.TerminalButtonMover"
+              topic="io.github.david656558.agentpanel.settings.ClaudeSettingsListener"/>
+  </applicationListeners>
+
   <actions>
     <action id="io.github.david656558.agentpanel.OpenClaudeInTerminal"
             class="io.github.david656558.agentpanel.terminal.OpenClaudeInTerminalAction"
-            text="Claude"
+            text="New Tab with Claude"
             description="Open a new terminal tab and start Claude"
-            icon="/icons/logo.svg"/>
+            icon="/icons/logo.svg">
+      <!-- The buttons next to the tabs of the terminal, after the one that opens a new tab. -->
+      <add-to-group group-id="TerminalToolwindowActionGroup" anchor="last"/>
+    </action>
     <action id="io.github.david656558.agentpanel.AddSelection"
             class="io.github.david656558.agentpanel.panel.AddSelectionAction"
             text="Add to Claude Chat"

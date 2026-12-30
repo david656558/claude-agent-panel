@@ -576,8 +576,8 @@ $('#composer').addEventListener('submit', event => { event.preventDefault(); sub
 $('#new').addEventListener('click', () => { post({ type: 'newChat' }); showView('chat'); });
 document.addEventListener('click', event => {
   const link = event.target.closest('[data-link]'), copy = event.target.closest('[data-copy]'), step = event.target.closest('.messages summary')?.parentElement;
-  // Shows which step was opened last, as others may be open too. The click has not changed `open` yet.
-  if (step) { step.closest('.messages').querySelector('.active')?.classList.remove('active'); step.classList.toggle('active', !step.open); }
+  // Every step opened by hand stays marked, and the last one stands out. The click has not changed `open` yet.
+  if (step) { step.closest('.messages').querySelector('.active')?.classList.remove('active'); for (const mark of ['opened', 'active']) step.classList.toggle(mark, !step.open); }
   if (link) { event.preventDefault(); const url = link.dataset.link; toChat(/^https?:/.test(url) ? { type: 'openLink', url } : { type: 'openFile', path: url.replace(/(#L\d+.*|:\d+.*)$/, '') }); }
   if (copy) { post({ type: 'copy', text: copy.previousElementSibling.textContent }); say(copy, 'copied'); setTimeout(() => say(copy, 'copy'), 1500); }
 });
