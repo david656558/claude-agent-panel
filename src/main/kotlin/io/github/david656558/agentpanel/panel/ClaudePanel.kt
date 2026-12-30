@@ -10,7 +10,7 @@ import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
@@ -52,6 +52,7 @@ import java.io.IOException
 import java.nio.file.Path
 import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.Callable
 import javax.swing.JComponent
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -486,15 +487,16 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
     private fun postFiles(message: JsonObject) {
         val words = message.string("query").orEmpty().lowercase()
         val root = project.guessProjectDir() ?: return
-        val found = ArrayList<String>()
-        runReadActionBlocking {
+        val found = ReadAction.nonBlocking(Callable {
+            val matches = ArrayList<String>()
             ProjectFileIndex.getInstance(project).iterateContent { file ->
                 if (!file.isDirectory) {
-                    VfsUtilCore.getRelativePath(file, root)?.takeIf { words in it.lowercase() }?.let(found::add)
+                    VfsUtilCore.getRelativePath(file, root)?.takeIf { words in it.lowercase() }?.let(matches::add)
                 }
-                found.size < MAX_FILE_MATCHES
+                matches.size < MAX_FILE_MATCHES
             }
-        }
+            matches
+        }).executeSynchronously()
         val paths = JsonArray()
         found.sortedWith(compareBy({ words !in it.substringAfterLast('/').lowercase() }, { it.length }))
             .take(MAX_FILES_SHOWN).forEach(paths::add)

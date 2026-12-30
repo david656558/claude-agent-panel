@@ -38,7 +38,7 @@ fun openClaudePanel(project: Project, action: (ClaudePanel) -> Unit) {
 class ClaudeToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val contents = ContentFactory.getInstance()
-        if (!JBCefApp.isSupported()) {
+        if (!hasBrowser()) {
             val message = JBLabel(text("noBrowser"))
             toolWindow.contentManager.addContent(contents.createContent(message, null, false))
             return
@@ -48,5 +48,12 @@ class ClaudeToolWindowFactory : ToolWindowFactory, DumbAware {
         val content = contents.createContent(panel.component, null, false)
         content.setDisposer(panel)
         toolWindow.contentManager.addContent(content)
+    }
+
+    /** In newer IDEs the browser is a plugin. When that is switched off, even its classes are missing. */
+    private fun hasBrowser() = try {
+        JBCefApp.isSupported()
+    } catch (_: NoClassDefFoundError) {
+        false
     }
 }

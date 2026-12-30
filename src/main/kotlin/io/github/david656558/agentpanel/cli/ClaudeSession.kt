@@ -64,7 +64,7 @@ class ClaudeSession(
                 if (errors.length > MAX_ERROR_CHARS) errors.delete(0, errors.length - MAX_ERROR_CHARS)
             }
         }
-        val _ = thread(name = "claude-stdout", isDaemon = true) {
+        thread(name = "claude-stdout", isDaemon = true) {
             readLines(process.inputStream.bufferedReader(Charsets.UTF_8), ::handleLine)
             val exitCode = process.waitFor()
             errorReader.join(1_000)

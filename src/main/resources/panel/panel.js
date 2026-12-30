@@ -37,6 +37,7 @@ const handlers = {
     root.setProperty('--font', `"${theme.font}", sans-serif`);
     root.setProperty('--mono', `"${theme.mono}", monospace`);
     root.colorScheme = theme.scheme;
+    document.documentElement.classList.toggle('light', theme.scheme === 'light');
   },
   chat(data) {
     const tab = state.chats.get(data.id) || newTab(data.id);

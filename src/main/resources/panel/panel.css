@@ -5,15 +5,24 @@
   --surface:color-mix(in srgb,var(--fg) 5%,var(--bg));
   --fill:color-mix(in srgb,var(--fg) 10%,var(--bg));
   --fill-strong:color-mix(in srgb,var(--fg) 17%,var(--bg));
-  --raised:light-dark(#fff,color-mix(in srgb,var(--fg) 9%,var(--bg)));
-  --fill-raised:light-dark(color-mix(in srgb,var(--fg) 8%,var(--bg)),color-mix(in srgb,var(--fg) 19%,var(--bg)));
+  --raised:color-mix(in srgb,var(--fg) 9%,var(--bg));
+  --fill-raised:color-mix(in srgb,var(--fg) 19%,var(--bg));
+  --picked:var(--fill-strong);
   --hairline:color-mix(in srgb,var(--fg) 12%,var(--bg));
-  --accent:light-dark(#c94f22,#ef7d4f); --accent-fill:#c04e22;
-  --blue:light-dark(#0071e3,#3d9bff); --amber:light-dark(#cf7000,#ffab2e); --red:light-dark(#d70015,#ff5a50); --green:light-dark(#248a3d,#30d158);
+  --accent:#ef7d4f; --accent-fill:#c04e22;
+  --blue:#3d9bff; --amber:#ffab2e; --red:#ff5a50; --red-fill:#c9342b; --green:#30d158;
+  --code-keyword:#cf8e6d; --code-string:#6aab73; --code-comment:#8b8f97; --code-number:#2aacb8;
   --small:calc(var(--size) - 1.5px); --large:calc(var(--size) + 7px);
   --r-s:7px; --r-m:12px; --r-l:18px;
-  --shadow:0 0 0 .5px light-dark(#0002,#0008),0 10px 32px light-dark(#0000002e,#00000080);
+  --shadow:0 0 0 .5px #0008,0 10px 32px #00000080;
   --spring:cubic-bezier(.32,.72,0,1); --quick:.16s ease-out;
+}
+/* Not light-dark(): the browser of the IDEs before 2025.3 does not know it. */
+:root.light {
+  --raised:#fff; --fill-raised:color-mix(in srgb,var(--fg) 8%,var(--bg)); --picked:#fff;
+  --accent:#c94f22; --blue:#0071e3; --amber:#cf7000; --red:#d70015; --red-fill:#d70015; --green:#248a3d;
+  --code-keyword:#8a3a9e; --code-string:#1f7a32; --code-comment:#6b6f76; --code-number:#0b62c4;
+  --shadow:0 0 0 .5px #0002,0 10px 32px #0000002e;
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -35,7 +44,7 @@ header { container-type:inline-size; display:flex; gap:8px; align-items:center; 
 .segmented { flex:1; min-width:0; display:flex; padding:2px; background:var(--fill); border-radius:9px; }
 .segmented button { flex:1 1 auto; min-width:0; padding:3px 6px; border-radius:var(--r-s); font-size:calc(var(--size) - .5px); font-weight:500; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:background var(--quick),color var(--quick); }
 .segmented button:hover { color:var(--fg); }
-.segmented button[aria-selected=true] { background:light-dark(#fff,var(--fill-strong)); color:var(--fg); font-weight:600; box-shadow:0 1px 3px #0000002e,0 0 0 .5px #0000000f; }
+.segmented button[aria-selected=true] { background:var(--picked); color:var(--fg); font-weight:600; box-shadow:0 1px 3px #0000002e,0 0 0 .5px #0000000f; }
 header .segmented button { position:relative; display:flex; align-items:center; justify-content:center; gap:5px; flex:0 1 auto; padding:4px 7px; }
 header .segmented .icon { width:17px; height:17px; }
 header .segmented span { overflow:hidden; text-overflow:ellipsis; }
@@ -65,6 +74,10 @@ section { height:100%; display:flex; flex-direction:column; min-height:0; }
 /* ---------- Chat ---------- */
 .messages { display:flex; flex-direction:column; gap:12px; padding-bottom:20px; }
 .messages > * { flex:none; max-width:100%; }
+/* Over the messages, so that nothing moves when the button comes and goes. */
+#to-end { position:relative; z-index:1; height:0; }
+#to-end button { position:absolute; bottom:10px; left:50%; margin-left:-16px; width:32px; height:32px; background:var(--raised); color:var(--fg); box-shadow:var(--shadow); animation:rise .2s var(--spring); }
+#to-end button:hover { background:var(--fill-strong); }
 .enter { animation:rise .28s var(--spring); }
 @keyframes rise { from { opacity:0; transform:translateY(8px); } }
 .empty { color:var(--muted); text-align:center; padding:32px 12px; }
@@ -101,7 +114,7 @@ pre code { background:none; padding:0; font-size:1em; }
 .codeblock { position:relative; } .codeblock button { position:absolute; top:7px; right:7px; padding:2px 9px; font-size:var(--small); border-radius:var(--r-s); background:var(--fill-strong); opacity:0; transition:opacity var(--quick); }
 .codeblock:hover button,.codeblock button:focus-visible { opacity:1; }
 .change-card .body { position:relative; } .change-card .body .button { position:absolute; top:18px; right:7px; padding:2px 9px; font-size:var(--small); border-radius:var(--r-s); background:var(--fill-strong); opacity:0; transition:opacity var(--quick); } .change-card:hover .body .button,.change-card .body .button:focus-visible { opacity:1; }
-.k { color:light-dark(#8a3a9e,#cf8e6d); } .s { color:light-dark(#1f7a32,#6aab73); } .c { color:light-dark(#6b6f76,#8b8f97); } .n { color:light-dark(#0b62c4,#2aacb8); }
+.k { color:var(--code-keyword); } .s { color:var(--code-string); } .c { color:var(--code-comment); } .n { color:var(--code-number); }
 
 details > summary { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; padding:5px 8px; margin:0 -8px; border-radius:var(--r-s); color:var(--muted); transition:background var(--quick); }
 summary::-webkit-details-marker { display:none; }
@@ -209,7 +222,7 @@ details .body { padding:2px 0 4px; }
 .note { padding:10px 13px; color:var(--muted); font-size:var(--small); line-height:1.45; }
 #dock .note { padding:0; }
 .confirm { flex-wrap:wrap; gap:8px 12px; padding:10px 12px 10px 13px; background:var(--fill); animation:rise .2s var(--spring); } .confirm .question { flex:1 1 130px; min-width:0; } .confirm .question b { white-space:normal; }
-.confirm .buttons { margin:0 0 0 auto; } .confirm .button { background:var(--fill-strong); } .confirm .button.danger { background:light-dark(#d70015,#c9342b); color:#fff; } .confirm .button.danger:hover { filter:brightness(.92); }
+.confirm .buttons { margin:0 0 0 auto; } .confirm .button { background:var(--fill-strong); } .confirm .button.danger { background:var(--red-fill); color:#fff; } .confirm .button.danger:hover { filter:brightness(.92); }
 .row.current b::before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; vertical-align:1px; border-radius:50%; background:var(--accent); }
 
 /* ---------- Usage ---------- */

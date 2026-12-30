@@ -2,6 +2,7 @@ package io.github.david656558.agentpanel.usage
 
 import com.intellij.ide.IdeTooltip
 import com.intellij.ide.IdeTooltipManager
+import com.intellij.openapi.components.service
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.Balloon
@@ -63,12 +64,12 @@ class UsageStatusBarWidget : CustomStatusBarWidget {
         }
         object : ClickListener() {
             override fun onClick(event: MouseEvent, clickCount: Int): Boolean {
-                IdeTooltipManager.getInstance().hideCurrentNow(false)
+                service<IdeTooltipManager>().hideCurrentNow(false)
                 popup.toggle()
                 return true
             }
         }.installOn(strip)
-        IdeTooltipManager.getInstance().setCustomTooltip(strip, tooltip)
+        service<IdeTooltipManager>().setCustomTooltip(strip, tooltip)
         showLatest()
         UsageService.getInstance().watch(this)
         // Also when the strip shows no load: the card needs numbers as soon as it opens.

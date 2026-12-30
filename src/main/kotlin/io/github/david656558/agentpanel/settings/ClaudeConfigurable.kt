@@ -28,24 +28,24 @@ class ClaudeConfigurable : BoundConfigurable("Claude Agent Panel") {
     override fun createPanel(): DialogPanel = panel {
         val values = settings.state
         row(localized("language") + ":") {
-            comboBox(LANGUAGES.keys.toList(), textListCellRenderer("") { LANGUAGES[it] ?: localized("languageIde") })
+            comboBox(LANGUAGES.keys.toList(), textListCellRenderer { LANGUAGES[it] ?: localized("languageIde") })
                 .bindItem({ values.language }, { values.language = it })
         }
         group(localized("newChats")) {
             row(localized("model") + ":") {
                 val models = (listOf(DEFAULT_MODEL) + values.knownModels.keys + listOfNotNull(values.model)).distinct()
-                comboBox(models, textListCellRenderer("") { if (it == DEFAULT_MODEL) localized("default") else values.knownModels[it] ?: it })
+                comboBox(models, textListCellRenderer { if (it == DEFAULT_MODEL) localized("default") else values.knownModels[it] ?: it })
                     .bindItem({ values.model }, { values.model = it })
             }
             row(localized("mode") + ":") {
-                comboBox(MODES.keys.toList(), textListCellRenderer("") { MODES[it]?.let { key -> localized(key) } ?: it })
+                comboBox(MODES.keys.toList(), textListCellRenderer { MODES[it]?.let { key -> localized(key) } ?: it })
                     .bindItem({ values.permissionMode }, { values.permissionMode = it })
             }
             row { checkBox(localized("remoteAlways")).bindSelected(values::remoteControl) }
         }
         group(localized("usage")) {
             row(localized("refreshEvery") + ":") {
-                comboBox(REFRESH_MINUTES, textListCellRenderer("") { if (it < 60) localized("minutes", it) else localized("oneHour") })
+                comboBox(REFRESH_MINUTES, textListCellRenderer { if (it == 60) localized("oneHour") else localized("minutes", it) })
                     .bindItem({ values.refreshMinutes }, { values.refreshMinutes = it ?: values.refreshMinutes })
                     .comment(localized("refreshNote"))
             }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1
+
+- The same plugin as 1.4.0 under a new number.
+
+## 1.4.0
+
+- The plugin now works in JetBrains IDEs from 2024.2 on. It used to need 2026.3.
+- A button over the chat leads to the last message. It appears when you scroll up.
+
 ## 1.3.2
 
 - When Claude Code is not signed in on this computer, the limits say so and tell how to sign in. They used to say that there are no limits. After the sign-in they appear by themselves within a minute or two.

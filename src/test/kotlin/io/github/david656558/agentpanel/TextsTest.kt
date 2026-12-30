@@ -6,6 +6,7 @@ import io.github.david656558.agentpanel.i18n.Texts
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Path
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.extension
 import kotlin.io.path.readText
 import kotlin.io.path.walk
@@ -19,6 +20,7 @@ class TextsTest {
         assertEquals(emptyList<String>(), texts.filter { (_, both) -> both.size != Language.entries.size || both.any { it.isBlank() } || both.map(::places).distinct().size != 1 }.keys.toList())
     }
 
+    @OptIn(ExperimentalPathApi::class)
     @Test
     fun `every text that is asked for exists and every text is asked for`() {
         val sources = Path.of("src/main").walk().filter { it.extension in setOf("kt", "js", "html") }.associateWith { it.readText() }

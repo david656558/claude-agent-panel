@@ -1,5 +1,5 @@
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("org.jetbrains.kotlin.jvm") version "2.3.21"
     id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
@@ -19,10 +19,8 @@ repositories {
 dependencies {
     intellijPlatform {
         // An installed IDE saves the download of another copy.
-        if (installedIde.exists()) local(installedIde) else rubymine("2026.3.2.1")
+        if (installedIde.exists()) local(installedIde) else rubymine("2025.2.2")
         bundledPlugin("org.jetbrains.plugins.terminal")
-        bundledModule("intellij.terminal.frontend")
-        bundledPlugin("com.intellij.modules.jcef")
         pluginVerifier()
         zipSigner()
     }
@@ -35,9 +33,13 @@ fun page(language: String): Provider<String> =
         .map { it.replace(Regex("<table.*?</table>\\n?", RegexOption.DOT_MATCHES_ALL), "") }
 
 kotlin {
-    jvmToolchain(25)
+    jvmToolchain(21)
     // Without this Kotlin also overrides the platform's deprecated default methods.
-    compilerOptions { jvmDefault = org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY }
+    compilerOptions {
+        jvmDefault = org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY
+        // The plugin runs with the Kotlin library of the IDE, and 2024.2 has 1.9. Newer compilers no longer build for it.
+        apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9
+    }
 }
 
 tasks.processResources {
@@ -55,7 +57,8 @@ intellijPlatform {
             "$english<hr/>$russian"
         }
         ideaVersion {
-            sinceBuild = "263"
+            // The first one with Java 21 and Chromium 122.
+            sinceBuild = "242"
             // No upper limit, so an IDE update does not switch the plugin off.
             untilBuild = provider { null }
         }

@@ -85,6 +85,19 @@ function keepBottom(change, tab = chat) {
   change();
   if (visible && atBottom) tab.pane.scrollTop = tab.pane.scrollHeight;
 }
+/** The button over the messages that leads to the last one. It is there only while that one is out of sight. */
+const toEnd = $('#to-end button');
+function drawToEnd() { toEnd.hidden = !state.active || nearBottom(state.active) || !!state.active.pane.querySelector('.welcome'); }
+toEnd.addEventListener('click', () => {
+  const { pane, busy } = state.active;
+  // While Claude writes, the end moves on, and a slow scroll would stop short of it.
+  pane.scrollTo({ top: pane.scrollHeight, behavior: busy || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
+  input.focus();
+});
+// Scrolled, resized, or changed: a new message, an opened step, another tab.
+$('#panes').addEventListener('scroll', drawToEnd, true);
+new ResizeObserver(drawToEnd).observe($('#panes'));
+new MutationObserver(drawToEnd).observe($('#panes'), { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden'] });
 function add(node) {
   if (!chat.loading) node.classList.add('enter');
   keepBottom(() => { chat.pane.querySelector('.welcome')?.remove(); chat.pane.append(node); });

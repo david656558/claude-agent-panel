@@ -4,6 +4,7 @@
   <vendor email="david656558a@gmail.com" url="https://github.com/david656558">David Kirakosyan</vendor>
   <!-- The description comes from resources/about: with pictures from PluginPage, without them from build.gradle.kts. -->
   <change-notes><![CDATA[
+    <p>1.4.0, 1.4.1: the plugin now works in IDEs from 2024.2 on. When you scroll up in a chat, a button leads back to the last message.</p>
     <p>1.3.2: when Claude Code is not signed in on this computer, the limits say so and tell how to sign in. The settings have a link to write a review.</p>
     <p>1.3.1: the Claude button of the terminal is now next to the tabs. In the settings you can move it to the right. Every step you open in the chat stays marked, and the last one stands out.</p>
     <p>1.3.0:</p>
@@ -30,6 +31,7 @@
       <li>A button under the question shows where the chat works and moves it to a worktree with its history.</li>
       <li>Tasks on the schedule can run in a worktree.</li>
     </ul>
+    <p>1.4.0, 1.4.1: плагин теперь работает в IDE начиная с 2024.2. Если прокрутить чат вверх, появится кнопка, которая возвращает в самый низ.</p>
     <p>1.3.2: если в Claude Code на этом компьютере не выполнен вход, вместо лимитов написано об этом и о том, как войти. В настройках есть ссылка, чтобы оставить отзыв.</p>
     <p>1.3.1: кнопка Claude в терминале теперь рядом с вкладками. В настройках её можно перенести вправо. Каждый открытый в чате шаг остаётся отмеченным, а последний выделен ярче.</p>
     <p>1.3.0:</p>
@@ -59,14 +61,11 @@
   ]]></change-notes>
   <resource-bundle>io.github.david656558.agentpanel.PluginPage</resource-bundle>
 
-  <dependencies>
-    <plugin id="com.intellij.modules.platform"/>
-    <plugin id="org.jetbrains.plugins.terminal"/>
-    <plugin id="com.intellij.modules.jcef"/>
-    <module name="intellij.libraries.jcef"/>
-    <module name="intellij.platform.ui.jcef"/>
-    <module name="intellij.terminal.frontend"/>
-  </dependencies>
+  <!-- In this older form a plugin also sees the modules inside of the plugins it depends on, and those differ between IDEs. -->
+  <depends>com.intellij.modules.platform</depends>
+  <depends>org.jetbrains.plugins.terminal</depends>
+  <!-- The browser is a plugin of its own only in newer IDEs. In the others it is a part of the IDE. -->
+  <depends optional="true" config-file="browser.xml">com.intellij.modules.jcef</depends>
 
   <extensions defaultExtensionNs="com.intellij">
     <postStartupActivity implementation="io.github.david656558.agentpanel.terminal.TerminalTitleButtonInstaller"/>

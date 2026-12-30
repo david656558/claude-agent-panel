@@ -20,7 +20,7 @@
 
 ## What you need
 
-- A JetBrains IDE 2026.3 or newer
+- A JetBrains IDE 2024.2 or newer
 - [Claude Code](https://code.claude.com/docs) installed on your computer and signed in
 
 The plugin starts the `claude` command that you already have. It has no sign-in of its own and collects no data.
@@ -31,14 +31,14 @@ Build the zip as described below, then choose **Settings | Plugins | ⚙ | Insta
 
 ## Build
 
-You need JDK 25. Gradle downloads it when it is missing.
+You need JDK 21. Gradle downloads it when it is missing.
 
 ```bash
 ./gradlew buildPlugin    # the zip appears in build/distributions
 ./gradlew test verifyPlugin
 ```
 
-To build against an IDE that is already installed, instead of downloading RubyMine, add `-PinstalledIde=/path/to/ide`.
+To build against an IDE that is already installed, instead of downloading RubyMine, add `-PinstalledIde=/path/to/ide`. It has to be version 2025.2. To check the plugin with other versions, use `./gradlew verifyPlugin -PverifyIn=/path/to/ide,/path/to/another`.
 
 ## Licence
 

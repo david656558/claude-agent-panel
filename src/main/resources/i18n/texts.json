@@ -111,6 +111,7 @@
 "hints":["Suggestions","Подсказки"],
 "send":["Send","Отправить"],
 "stop":["Stop","Остановить"],
+"toEnd":["Go to the last message","В самый низ"],
 "queue":["Waiting messages","Сообщения в очереди"],
 "waiting":["Claude reads this after the current step","Claude прочтёт после текущего шага"],
 "sendNow":["Send now","Отправить сейчас"],
