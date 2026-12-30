@@ -281,6 +281,8 @@
 "yesterdaySmall":["yesterday","вчера"],
 "noLimits":["No limits for this sign-in","Для этого входа лимитов нет"],
 "noLimitsSmall":["no limits","нет лимитов"],
+"signIn":["Sign in to Claude: run claude auth login in the terminal","Войдите в Claude: выполните claude auth login в терминале"],
+"signInSmall":["sign in to Claude","войдите в Claude"],
 "usageUnavailable":["usage unavailable","usage недоступен"],
 "usageLoading":["Usage is loading","Usage загружается"],
 "usageRetry":["Usage did not load. Click to try again","Usage не загрузился. Нажмите, чтобы повторить"],
@@ -356,6 +358,7 @@
 "terminalCommand":["Command of the Claude button","Команда кнопки Claude"],
 "terminalNote":["For example: claude --continue","Например: claude --continue"],
 "author":["Created by {0}","Автор: {0}"],
+"writeReview":["Write a review","Оставить отзыв"],
 
 "addSelection":["Add to Claude Chat","Добавить в чат Claude"],
 "noBrowser":["The built-in browser (JCEF) is not available in this IDE.","Встроенный браузер (JCEF) недоступен в этой IDE."],

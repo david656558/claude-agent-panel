@@ -38,7 +38,7 @@ fun interface UsageListener {
 /** The limits of the user's Claude account, shared by all open projects. */
 @Service(Service.Level.APP)
 class UsageService : Disposable {
-    class Usage(val plan: String?, val limits: List<UsageLimit>, val complete: Boolean, val receivedAt: Instant)
+    class Usage(val plan: String?, val limits: List<UsageLimit>, val complete: Boolean, val receivedAt: Instant, val signedIn: Boolean = true)
 
     /** Null until the first answer. */
     @Volatile
@@ -87,8 +87,8 @@ class UsageService : Disposable {
         askComplete()
     }
 
-    /** Takes the answer of a chat or of our own claude. */
-    fun update(usage: JsonObject) {
+    /** Takes the answer of a chat or of our own claude. Only the latter tells that nobody is signed in, see [checkSignIn]. */
+    fun update(usage: JsonObject, signedIn: Boolean = true) {
         val now = Instant.now()
         val complete = UsageLimit.isComplete(usage)
         var limits = UsageLimit.parse(usage)
@@ -103,11 +103,16 @@ class UsageService : Disposable {
                 limits = UsageLimit.withModelsOf(ofModels, limits, now)
             }
             limits = UsageLimit.steady(latest?.limits.orEmpty(), limits, now)
-            latest = Usage(usage.string("subscription_type"), limits, complete, now)
+            latest = Usage(usage.string("subscription_type"), limits, complete, now, signedIn)
             askAgain = !complete && Duration.between(completeAskedAt, now) >= COMPLETE_EVERY
         }
         publish(failed = false)
         if (askAgain) askComplete()
+    }
+
+    /** A chat is not signed in. The user may have done that since it was started, which only a new claude can tell. */
+    fun checkSignIn() {
+        if (synchronized(this) { Duration.between(completeAskedAt, Instant.now()) >= COMPLETE_EVERY }) askComplete()
     }
 
     private fun remember(limits: List<UsageLimit>, now: Instant) {
@@ -122,11 +127,14 @@ class UsageService : Disposable {
         emptyList()
     }
 
-    /** Asks claude only when the numbers are older than the user wants, incomplete or from before a reset, or the last try failed. */
+    /**
+     * Asks claude only when the numbers are older than the user wants, incomplete or from before a reset, when nobody was
+     * signed in, or when the last try failed.
+     */
     private fun refreshIfOld() {
         if (viewers.isEmpty()) return
         val now = Instant.now()
-        val wrong = failed || latest?.let { usage -> !usage.complete || usage.limits.any { it.resetsAt?.isBefore(now) == true } } == true
+        val wrong = failed || latest?.let { usage -> !usage.complete || !usage.signedIn || usage.limits.any { it.resetsAt?.isBefore(now) == true } } == true
         val maxAge = Duration.ofMinutes(if (wrong) 1 else ClaudeSettings.getInstance().state.refreshMinutes.toLong())
         synchronized(this) {
             if (Duration.between(askedAt, now) < maxAge) return
@@ -156,8 +164,9 @@ class UsageService : Disposable {
             if (!Disposer.tryRegister(this, session)) return Disposer.dispose(session)
             try {
                 val answer = session.usage().get(ANSWER_SECONDS, TimeUnit.SECONDS)
+                val signedIn = UsageLimit.hasLimits(answer) || ClaudeSession.isSignedIn(session.initialize().get(ANSWER_SECONDS, TimeUnit.SECONDS))
                 synchronized(this) { waiting = false }
-                update(answer)
+                update(answer, signedIn)
             } finally {
                 Disposer.dispose(session)
             }

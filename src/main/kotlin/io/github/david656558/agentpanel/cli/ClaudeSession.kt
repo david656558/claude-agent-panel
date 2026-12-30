@@ -221,6 +221,15 @@ class ClaudeSession(
         private const val MAX_ERROR_CHARS = 4_000
         private const val EXIT_SECONDS = 5L
 
+        /**
+         * Whether the answer to `initialize` names an account, an API key or another provider. Older versions of claude
+         * say nothing about it and count as signed in.
+         */
+        fun isSignedIn(info: JsonObject): Boolean {
+            val account = info.get("account") as? JsonObject ?: return true
+            return account.string("tokenSource") != "none" || account.string("apiKeySource") != null
+        }
+
         fun arguments(options: Options) = buildList {
             addAll(listOf("-p", "--verbose", "--include-partial-messages"))
             addAll(listOf("--input-format", "stream-json", "--output-format", "stream-json"))

@@ -43,6 +43,7 @@ import io.github.david656558.agentpanel.settings.ClaudeSettingsListener
 import io.github.david656558.agentpanel.settings.DEFAULT_MODEL
 import io.github.david656558.agentpanel.settings.PanelSettings
 import io.github.david656558.agentpanel.terminal.ClaudeTerminalLauncher
+import io.github.david656558.agentpanel.usage.UsageLimit
 import io.github.david656558.agentpanel.usage.UsageListener
 import io.github.david656558.agentpanel.usage.UsageService
 import io.github.david656558.agentpanel.worktree.Place
@@ -444,7 +445,8 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
         val asked = chat.pid
         chat.usage()?.whenComplete { usage, error ->
             if (error == null) {
-                UsageService.getInstance().update(usage)
+                if (chat.signedIn || UsageLimit.hasLimits(usage)) UsageService.getInstance().update(usage)
+                else UsageService.getInstance().checkSignIn()
                 bridge.post("usage", usage.apply { remove("rate_limits") })
             } else if (chat.pid == asked) {
                 // A chat that has just been closed or started again does not answer, which says nothing about the connection.
@@ -462,6 +464,7 @@ class ClaudePanel(override val project: Project) : ChatHost, Disposable {
             addProperty("at", latest?.receivedAt?.toEpochMilli() ?: 0)
             if (latest == null) return@json
             addProperty("plan", latest.plan)
+            addProperty("signedIn", latest.signedIn)
             add("limits", JsonArray().apply { latest.limits.forEach { add(it.toJson(latest.receivedAt)) } })
         })
     }

@@ -52,12 +52,20 @@ interface ChatHost {
     fun usageChanged()
 }
 
-/** One chat tab with its own claude. Everything except [running] is used only on the thread of [ChatHost.execute]. */
+/**
+ * One chat tab with its own claude. Everything except [running] and [signedIn] is used only on the thread of
+ * [ChatHost.execute].
+ */
 class Chat(val id: String, private val host: ChatHost) : Disposable {
     @Volatile
     private var session: ClaudeSession? = null
     val running: Boolean get() = session != null
     val pid: Long? get() = session?.pid
+
+    /** False until claude says so. It does not notice when the user signs in later. */
+    @Volatile
+    var signedIn = false
+        private set
 
     var sessionId: String? = null
         private set
@@ -164,10 +172,12 @@ class Chat(val id: String, private val host: ChatHost) : Disposable {
             throw e
         }
         session = started
+        signedIn = false
         Disposer.register(this, started)
         started.initialize(suggestions = true).whenComplete { info, error ->
             ifCurrent {
                 if (error == null) {
+                    signedIn = ClaudeSession.isSignedIn(info)
                     val known = rememberModels(info, model, started)
                     post("info", info.apply { addProperty("selectedModel", known) })
                     host.usageChanged()

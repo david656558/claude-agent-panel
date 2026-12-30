@@ -33,6 +33,7 @@ class UsageCard(
         failed -> text("notUpdatedSmall", clock(usage.receivedAt))
         else -> text("updatedAtSmall", clock(usage.receivedAt))
     }
+    private val note = if (usage == null || limits.isNotEmpty()) "" else text(if (usage.signedIn) "noLimits" else "signIn")
     private val notices = limits.mapNotNull { limit ->
         val name = if (limit.model != null) text("limitNameModel", limit.model) else text(if (limit.weekly) "limitNameWeek" else "limitNameSession")
         if (limit.percent >= 100) text("usedUp", name) else limit.runsOutAt(now)?.let { text("runsOut", name, moment(it, now)) }
@@ -76,7 +77,7 @@ class UsageCard(
 
     override fun getPreferredSize(): Dimension {
         val header = width(title, bold) + JBUI.scale(24) + width(status, small)
-        val content = if (lines) JBUI.scale(280) else columnWidth * limits.size
+        val content = maxOf(width(note, normal), if (lines) JBUI.scale(280) else columnWidth * limits.size)
         val notice = notices.maxOfOrNull { WARNING_ICON.iconWidth + JBUI.scale(6) + width(it, small) } ?: 0
         val rows = when {
             limits.isEmpty() -> if (usage == null) 0 else GAP + height(normal)
@@ -102,7 +103,7 @@ class UsageCard(
         y += height(bold) + GAP
         when {
             limits.isEmpty() -> {
-                if (usage != null) UsagePainting.text(this, g2, text("noLimits"), normal, UsagePainting.muted, left, y)
+                UsagePainting.text(this, g2, note, normal, UsagePainting.muted, left, y)
                 y += height(normal)
             }
             lines -> for ((index, limit) in limits.withIndex()) {

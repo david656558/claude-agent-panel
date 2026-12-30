@@ -10,6 +10,7 @@ import kotlin.reflect.KMutableProperty1
 
 const val AUTHOR = "David Kirakosyan"
 const val AUTHOR_MAIL = "david656558a@gmail.com"
+const val REVIEWS = "https://plugins.jetbrains.com/plugin/37927-claude-agent-panel/reviews"
 
 /** The settings as the Settings tab of the panel reads and changes them, one at a time. */
 object PanelSettings {
@@ -38,6 +39,7 @@ object PanelSettings {
             add("knownModels", json { values.knownModels.forEach(::addProperty) })
             addProperty("author", AUTHOR)
             addProperty("mail", AUTHOR_MAIL)
+            addProperty("reviews", REVIEWS)
             addProperty("version", version)
         }
     }

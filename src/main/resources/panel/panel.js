@@ -94,9 +94,9 @@ const handlers = {
   },
   notDeleted({ id, text }) { state.deleting = { id, text }; drawSessionLists(); },
   usage(usage) { state.usage = usage; drawUsage(); },
-  limits({ failed, at, plan, limits }) {
+  limits({ failed, at, plan, limits, signedIn }) {
     state.limitsFailed = failed;
-    if (limits) Object.assign(state, { limits, plan, limitsAt: at });
+    if (limits) Object.assign(state, { limits, plan, signedIn, limitsAt: at });
     drawDock(); drawUsage();
   },
   tasks(tasks) { state.tasks = tasks; if (!state.editing) drawSchedule(); },

@@ -31,5 +31,5 @@ function drawSettings() {
     values.showLoad ? el('p', { className: 'footnote', textContent: t('computerNote') }) : null,
     group(t('where'), [flag('inPanel', 'underChat'), flag('inStatusBar', 'inStatusBar'), ...(values.inStatusBar ? [flag('statusBarIcon', 'pluginIcon'), flag('statusBarCaptions', 'captions'), look] : [])]),
     group(t('terminal'), [side, el('div', { className: 'setting column' }, el('div', { className: 'about' }, el('span', { textContent: t('terminalCommand') }), el('small', { textContent: t('terminalNote') })), command)]),
-    el('footer', {}, el('div', { textContent: `Claude Agent Panel ${values.version || ''}` }), el('div', { textContent: t('author', values.author) }), el('div', { textContent: values.mail })));
+    el('footer', {}, el('div', {}, el('a', { href: '#', textContent: t('writeReview'), onclick: event => { event.preventDefault(); post({ type: 'openLink', url: values.reviews }); } })), el('div', { textContent: `Claude Agent Panel ${values.version || ''}` }), el('div', { textContent: t('author', values.author) }), el('div', { textContent: values.mail })));
 }

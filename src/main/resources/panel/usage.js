@@ -4,6 +4,7 @@ const limits = () => (state.limits || []).map(l => ({
   ...l, name: l.model || t(l.weekly ? 'week' : 'session'), scope: t(l.weekly ? (l.model ? 'scopeModelLong' : 'scopeWeek') : 'scopeSessionLong'),
   level: l.percent >= state.settings.criticalPercent ? 'critical' : l.percent >= state.settings.warningPercent ? 'warning' : '',
 }));
+const noLimits = () => t(state.signedIn ? 'noLimits' : 'signIn');
 function bar(percent, name) {
   const node = el('div', { className: 'bar', ariaLabel: name, ariaValueMin: '0', ariaValueMax: '100', ariaValueNow: String(percent) }, el('i'));
   node.role = 'meter';
@@ -44,7 +45,7 @@ function drawDock() {
   };
   if (none) return fill(t('usage'));
   if (!shown.length) {
-    const text = state.limits ? t('noLimits') : state.limitsFailed ? t('usageRetry') : '';
+    const text = state.limits ? noLimits() : state.limitsFailed ? t('usageRetry') : '';
     return fill(text || t('usageLoading'), ...(text ? [el('span', { className: 'note', textContent: text })] : [0, 1, 2].map(() => el('span', { className: 'loading' }))));
   }
   fill(`${t('usage')}. ` + shown.map(l => `${l.name}: ${l.percent}%${l.resets ? `, ${t('resets', t('in', left(l.resets)))}` : ''}`).join('. '), ...shown.map(l => el('span', { className: `meter ${l.level}` },
@@ -81,7 +82,7 @@ function drawUsage() {
   refresh.id = 'refresh';
   redraw(list,
     el('div', { className: 'plan' }, el('h2', {}, plan ? `Claude ${plan[0].toUpperCase()}${plan.slice(1)}` : t('usage'), el('small', { textContent: t(state.limitsFailed ? 'notUpdated' : 'updatedAt', clock(state.limitsAt)) })), refresh),
-    shown.length ? group('', shown.map(limitCard)) : empty(t('noLimits')),
+    shown.length ? group('', shown.map(limitCard)) : empty(noLimits()),
     state.load.length ? group(t('computer'), [loadMeters[1]]) : null,
     group(t('usedFor'), [el('div', { className: 'facts' }, fact(used.request_count, 'requests'), fact(used.session_count, 'sessionsCount'), fact(cost == null ? null : `$${cost.toFixed(2)}`, 'thisChat')), ...(used.models || []).map(model)],
       segmented([['day', t('day'), 'period-day'], ['week', t('week'), 'period-week']], state.period, period => { state.period = period; drawUsage(); })),

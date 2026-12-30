@@ -148,7 +148,8 @@ class UsageStrip : JComponent() {
     fun showLatest() {
         val service = UsageService.getInstance()
         val settings = ClaudeSettings.getInstance().state
-        val limits = service.latest?.limits
+        val usage = service.latest
+        val limits = usage?.limits
         items = limits.orEmpty().filter {
             if (it.model != null) settings.showModels else if (it.weekly) settings.showWeek else settings.showSession
         }.map { limit ->
@@ -157,7 +158,7 @@ class UsageStrip : JComponent() {
         }
         note = when {
             limits == null -> if (service.failed) text("usageUnavailable") else "…"
-            limits.isEmpty() -> text("noLimitsSmall")
+            limits.isEmpty() -> text(if (usage.signedIn) "noLimitsSmall" else "signInSmall")
             items.isEmpty() -> "Usage"
             else -> ""
         }

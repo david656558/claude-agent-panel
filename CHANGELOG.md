@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+- When Claude Code is not signed in on this computer, the limits say so and tell how to sign in. They used to say that there are no limits. After the sign-in they appear by themselves within a minute or two.
+- A link in the settings to write a review.
+
 ## 1.3.1
 
 - The Claude button of the terminal is now next to the tabs, after the + button, and looks like it. In the settings you can move it to the right, where it has a caption.

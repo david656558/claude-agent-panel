@@ -102,6 +102,7 @@ class ClaudeConfigurable : BoundConfigurable("Claude Agent Panel") {
                     .comment(localized("terminalNote"))
             }
         }
+        row { browserLink(localized("writeReview"), REVIEWS) }
         row { comment("${localized("author", AUTHOR)} · $AUTHOR_MAIL") }
     }
 
